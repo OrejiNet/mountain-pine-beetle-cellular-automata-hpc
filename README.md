@@ -51,7 +51,9 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**Lenguaje por confirmar con el profesor:** C con OpenMP y una biblioteca BSP, o Python con Numba (`prange` como OpenMP) y primitivas BSP sobre mpi4py. El esqueleto está en Python. El clúster Xi trae OpenMPI 4.0.4 y GCC 11.3.
+**Lenguaje: C** (confirmado con el profesor). OpenMP literal (`#pragma omp parallel for`) más una biblioteca BSP tipo BSPlib. El clúster Xi trae OpenMPI 4.0.4 y GCC 11.3.
+
+> El esqueleto de `src/` todavía está en Python: queda portarlo a C. Mientras tanto sirve como referencia ejecutable del modelo.
 
 ## Uso previsto
 
@@ -73,8 +75,9 @@ pytest -q
 - [ ] Resolver las decisiones pendientes de `docs/modelo.md`
 
 **Paralelización**
-- [ ] Confirmar lenguaje con el profesor (C + OpenMP + BSPlib, o Python + Numba)
-- [ ] OpenMP: cómputo local con hebras (`omp parallel for` / `prange`)
+- [x] Lenguaje confirmado con el profesor: C + OpenMP + BSPlib
+- [ ] Portar el esqueleto de Python a C
+- [ ] OpenMP: cómputo local con hebras (`#pragma omp parallel for`)
 - [ ] BSP: primitivas, reparto de filas, halos y superpasos (diseño A)
 - [ ] Diseño B: halo de 2 filas, 1 superpaso por año
 - [ ] Versión híbrida BSP + OpenMP

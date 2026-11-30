@@ -102,9 +102,13 @@ Experimentos propuestos:
 - Diseño A contra diseño B.
 - Script: `slurm/escalamiento.slurm`.
 
-## Decisión pendiente: lenguaje
+## Lenguaje: C
 
-- **C:** OpenMP literal (`#pragma omp parallel for`) más una biblioteca BSP tipo BSPlib.
-- **Python:** Numba `prange` como equivalente de OpenMP (visto en el curso) y primitivas `bsp_send`/`bsp_sync` implementadas sobre mpi4py.
+Confirmado con el profesor: la implementación es en **C**, con OpenMP literal (`#pragma omp parallel for`) y una biblioteca BSP tipo BSPlib.
 
-Hay que confirmarlo con el profesor antes de implementar.
+Consecuencias:
+
+- El cómputo local se paraleliza con directivas OpenMP.
+- Las primitivas BSP (`bsp_send`, `bsp_sync`) vienen de la biblioteca.
+- El esqueleto actual en `src/escarabajos/` está en Python y hay que portarlo a C; queda como referencia del modelo.
+- El clúster Xi trae GCC 11.3 y OpenMPI 4.0.4, suficiente para OpenMP y para BSPonMPI.
