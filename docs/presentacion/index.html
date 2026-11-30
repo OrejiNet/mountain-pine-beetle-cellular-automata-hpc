@@ -97,6 +97,8 @@ pre .c{color:#a58fc2}
 .casc.k4 .cb-emi,.casc.k4 .cl-47{opacity:1}
 .casc.k5 .cb-exc{opacity:0}
 .casc.k1 .clist li[data-k="1"],.casc.k2 .clist li[data-k="2"],.casc.k3 .clist li[data-k="3"],.casc.k4 .clist li[data-k="4"],.casc.k5 .clist li[data-k="5"]{opacity:1}
+.paso{transition:border-color .3s,background .3s}
+.paso.act{border-color:var(--coral);background:#3a2140}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:10px max(5vw,16px);background:linear-gradient(transparent,rgba(16,11,32,.92) 40%);z-index:5}
 nav .bar{flex:1;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
 nav .bar i{display:block;height:100%;width:0;background:var(--coral);transition:width .25s}
@@ -220,17 +222,17 @@ a{color:var(--peach)}
 <section class="slide">
   <h2>Regla 3: llegar y establecerse</h2>
   <div class="split">
-    <div>
-      <p>Lo emitido se reparte en partes iguales entre las 7 celdas de la vecindad y en el viaje sobrevive γ₂ = 0,8. Cada celda <b>suma lo que le llega</b>:</p>
-      <div class="eq">llegada<sub><i>ij</i></sub> = (γ₂ / 7) · ( <i>e</i><sub><i>ij</i></sub> + Σ<sub>vecinos</sub> <i>e</i><sub><i>kl</i></sub> )</div>
-      <ul>
-        <li><b>Celda infestada:</b> π(t+1) = π − e + llegada</li>
-        <li><b>Celda vacía:</b> los recién llegados se establecen con probabilidad</li>
-      </ul>
-      <div class="eq"><i>p</i><sub>S</sub> = φ + ρ · arctan(llegada), &nbsp;φ = ρ = 1/3</div>
-      <p>Si el sorteo falla, la celda sigue vacía. Al final se acota a [0, 1].</p>
+    <div class="pasos" id="r3-pasos">
+      <p style="margin:0">Lo que emitió cada celda llega a su vecindad. Seguimos el ejemplo: <b>tu celda emitió 43</b> escarabajos.</p>
+      <div class="paso" data-k="1"><span class="pn">1</span><div><b>Repartir en 7:</b> 43 / 7 ≈ <b>6</b> para cada celda de la vecindad (sus 6 vecinas y ella misma).</div></div>
+      <div class="paso" data-k="2"><span class="pn">2</span><div><b>El viaje:</b> llega el 80% (γ₂ = 0,8), unos <b>5</b> a cada una. Se pierden 8.</div></div>
+      <div class="paso" data-k="3"><span class="pn">3</span><div><b>Celda vacía:</b> los que llegan se establecen sólo con probabilidad <span style="white-space:nowrap">p<sub>S</sub> = 1/3 + 1/3 · arctan(llegada)</span>.<br><span class="ej">Si llegan 5 (llegada = 0,05): 35%. Si falla, sigue en 0.</span></div></div>
+      <div class="paso" data-k="4"><span class="pn">4</span><div><b>Celda infestada:</b> π nuevo = π − e + llegada.<br><span class="ej">Tu celda: 90 − 43 + 5 = 52, más lo que le manden sus vecinas.</span></div></div>
+      <p style="margin:0;color:var(--soft);font-size:15px">Cada celda <b>suma lo que le llega</b> (gather): llegada = (γ₂/7)·(e propia + Σ e vecinas). Si pasa de 1, queda en 1.</p>
     </div>
-    <div class="fig"><svg id="sv-ps" aria-label="Probabilidad de supervivencia según la llegada"></svg></div>
+    <div class="fig" id="r3-fig"><svg id="sv-llegada" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet" aria-label="Reparto de los 43 escarabajos emitidos"></svg>
+      <button id="r3-b" type="button" style="position:absolute;top:10px;right:10px;min-height:36px">Ver de nuevo</button>
+      <div class="cap" id="r3-cap">Tu celda (borde blanco) emitió 43 escarabajos.</div></div>
   </div>
 </section>
 
@@ -635,7 +637,7 @@ function paso(P, R, C, p, M) {
   const m = vals.reduce((a,b)=>a+b,0)/7, e = vals[0]>m ? 0.8*(vals[0]-m) : 0;
   const pos = [[0,0],[0,-1],[0,1],[-0.866,-0.5],[-0.866,0.5],[0.866,-0.5],[0.866,0.5]];
   const s=46, cx=170, cy=190, d=s*SQ3;
-  const hx = (x,y,r) => Array.from({length:6},(_,k)=>`${x+r*Math.cos(k*Math.PI/3+Math.PI/6)},${y+r*Math.sin(k*Math.PI/3+Math.PI/6)}`).join(' ');
+  const hx = (x,y,r) => Array.from({length:6},(_,k)=>`${x+r*Math.cos(k*Math.PI/3)},${y+r*Math.sin(k*Math.PI/3)}`).join(' ');
   let h = '';
   pos.forEach(([a,b],k) => { const x=cx+a*d, y=cy+b*d;
     h += `<polygon points="${hx(x,y,s*0.97)}" fill="${vals[k]>0?heat(vals[k]):'#2b2150'}" fill-opacity="${k?0.55+0.45*vals[k]:1}" stroke="${k?'#4a3a78':'#fff'}" stroke-width="${k?1:3}"/>`;
@@ -676,23 +678,59 @@ function paso(P, R, C, p, M) {
   requestAnimationFrame(tick);
 }
 
-/* ---------- 6. curva de supervivencia ---------- */
+/* ---------- 6. animación de la llegada ---------- */
 {
-  const sv = document.getElementById('sv-ps');
-  const draw = () => { const W=sv.clientWidth, H=sv.clientHeight; if(!W) return;
-    const m={l:56,r:24,t:40,b:64}, w=W-m.l-m.r, h=H-m.t-m.b, X=v=>m.l+v/1*w, Y=v=>m.t+h-v*h;
-    let pts=''; for (let k=0;k<=100;k++){ const v=k/100; pts+=`${X(v)},${Y(1/3+Math.atan(v)/3)} `; }
-    let g='';
-    for (const v of [0,0.25,0.5,0.75,1]) g+=`<line x1="${m.l}" x2="${m.l+w}" y1="${Y(v)}" y2="${Y(v)}" stroke="#3a2d5c"/><text x="${m.l-8}" y="${Y(v)+5}" text-anchor="end">${String(v).replace('.',',')}</text>`;
-    for (const v of [0,0.25,0.5,0.75,1]) g+=`<text x="${X(v)}" y="${m.t+h+22}" text-anchor="middle">${String(v).replace('.',',')}</text>`;
-    const v1=1, y1=1/3+Math.atan(1)/3;
-    sv.innerHTML = `<g font-family="Nunito Sans, sans-serif" font-size="14" fill="#cdbcd9">${g}
-      <text x="${m.l+w/2}" y="${m.t+h+46}" text-anchor="middle">llegada (densidad que llega a la celda vacía)</text>
-      <text x="${m.l}" y="22">probabilidad de establecerse p<tspan font-size="11" dy="3">S</tspan></text></g>
-      <polyline points="${pts}" fill="none" stroke="#ff7a6b" stroke-width="3.5"/>
-      <circle cx="${X(v1)}" cy="${Y(y1)}" r="6" fill="#ffc48a"/>
-      <text x="${X(v1)-10}" y="${Y(y1)-14}" text-anchor="end" font-family="Nunito Sans, sans-serif" font-size="15" fill="#ffc48a">${y1.toFixed(2).replace('.',',')} con llegada 1</text>`; };
-  const ro = new ResizeObserver(draw); ro.observe(sv);
+  const sv = document.getElementById('sv-llegada'), cap = document.getElementById('r3-cap');
+  const pasos = [...document.querySelectorAll('#r3-pasos .paso')];
+  const N = [90, 20, 40, 0, 60, 30, 10];
+  const pos = [[0,0],[0,-1],[0,1],[-0.866,-0.5],[-0.866,0.5],[0.866,-0.5],[0.866,0.5]];
+  const s0 = 62, cx = 300, cy = 205, d = s0*SQ3;
+  const hx = (x,y,r) => Array.from({length:6},(_,k)=>`${x+r*Math.cos(k*Math.PI/3)},${y+r*Math.sin(k*Math.PI/3)}`).join(' ');
+  const P = pos.map(([a,b]) => [cx+a*d, cy+b*d]);
+  let h = '<g font-family="Poppins, sans-serif" font-weight="700">';
+  P.forEach(([x,y],k) => {
+    const v = N[k]/100;
+    h += `<polygon points="${hx(x,y,s0*0.97)}" fill="${v>0?heat(v):'#2b2150'}" fill-opacity="${k?0.55+0.45*v:1}" stroke="${k?'#4a3a78':'#fff'}" stroke-width="${k?1:3}"/>`;
+    if (k) h += `<text x="${x}" y="${y+7}" text-anchor="middle" font-size="20" fill="${v>0.15?'#2a0f1a':'#f6ece6'}" class="r3-n">${N[k]}</text>`;
+  });
+  h += `<text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="22" fill="#2a0f1a" class="r3-c0">90</text>`;
+  h += `<text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="20" fill="#2a0f1a" class="r3-c4">52+</text>`;
+  // insignias en cada arista (y una para la propia celda)
+  P.forEach(([x,y],k) => {
+    const bx = k ? (cx+x)/2 : cx, by = k ? (cy+y)/2 : cy+26;
+    h += `<g class="r3-b1"><circle cx="${bx}" cy="${by}" r="15" fill="#ffc48a"/><text x="${bx}" y="${by+5}" text-anchor="middle" font-size="14" fill="#2a0f1a">6</text></g>`;
+    h += `<g class="r3-b2"><circle cx="${bx}" cy="${by}" r="15" fill="#e2475e"/><text x="${bx}" y="${by+5}" text-anchor="middle" font-size="14" fill="#fff">5</text></g>`;
+  });
+  // celda vacía: sorteo
+  const [ex, ey] = P[3];
+  h += `<g class="r3-v"><polygon points="${hx(ex,ey,s0*0.97)}" fill="none" stroke="#7ac8ff" stroke-width="4" stroke-dasharray="8 6"/>
+        <text x="${ex}" y="${ey-s0-12}" text-anchor="middle" font-size="16" fill="#7ac8ff">35% de colonizar</text></g>`;
+  h += `<text x="${cx+d*1.25}" y="${cy-d*1.45}" text-anchor="middle" font-size="17" fill="#ff7a6b" class="r3-l">−8 se pierden en el viaje</text>`;
+  h += '</g>';
+  sv.innerHTML = h;
+  const caps = ['Tu celda (borde blanco) emitió 43 escarabajos.',
+    '1 · Se reparte en 7: unos 6 para cada celda, incluida la tuya.',
+    '2 · En el viaje llega el 80%: unos 5 a cada una. Se pierden 8.',
+    '3 · La vecina vacía recibe 5: se coloniza con 35% de probabilidad.',
+    '4 · Tu celda: 90 − 43 + 5 = 52, más lo que le manden sus vecinas.'];
+  const show = (sel, on) => sv.querySelectorAll(sel).forEach(e => e.style.opacity = on ? 1 : 0);
+  let k = -1, t0 = 0, was = false;
+  function set(n){ if (n===k) return; k = n;
+    show('.r3-b1', n===1); show('.r3-b2', n>=2); show('.r3-l', n>=2); show('.r3-v', n===3);
+    show('.r3-c0', n<4); show('.r3-c4', n>=4);
+    pasos.forEach(p => p.classList.toggle('act', +p.dataset.k === n));
+    cap.textContent = caps[n]; }
+  sv.querySelectorAll('.r3-b1,.r3-b2,.r3-l,.r3-v,.r3-c0,.r3-c4').forEach(e => e.style.transition = 'opacity .45s');
+  const replay = () => { t0 = performance.now(); set(0); };
+  document.getElementById('r3-b').onclick = replay;
+  set(reduce ? 4 : 0);
+  function tick(ts){ requestAnimationFrame(tick);
+    const on = isOn(sv);
+    if (on && !was && !reduce) replay();
+    was = on;
+    if (!on || reduce) return;
+    set(Math.min(4, Math.floor((ts - t0) / 2200))); }
+  requestAnimationFrame(tick);
 }
 
 /* ---------- 7. tabla de parámetros ---------- */
