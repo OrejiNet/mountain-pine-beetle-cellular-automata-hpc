@@ -76,6 +76,27 @@ pre .c{color:#a58fc2}
 .paso{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:16px}
 .pn{width:30px;height:30px;border-radius:50%;background:var(--coral);color:#2a0f1a;font:700 16px Poppins,sans-serif;display:grid;place-items:center}
 .ej{color:var(--soft);font-size:15px}
+.casc{padding:12px 16px;margin-top:4px}
+.casc-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.casc-h h3{font-size:16px}
+.casc-h button{min-height:34px;font-size:14px;padding:0 14px}
+.cbar{position:relative;height:22px;background:#2b2150;border-radius:6px;margin:10px 0 24px}
+.cbar i{position:absolute;top:0;bottom:0;border-radius:6px;opacity:0;transition:opacity .45s,left .45s,width .45s}
+.cb-cel{left:0;width:90%;background:#ffc48a}
+.cb-exc{left:36%;width:54%;background:repeating-linear-gradient(45deg,#ff9a76 0 6px,#ffb48f 6px 12px)}
+.cb-emi{left:47%;width:43%;background:#e2475e}
+.cb-prom{position:absolute;left:36%;top:-5px;bottom:-5px;width:3px;background:#f6ece6;opacity:0;transition:opacity .45s}
+.cbar em{position:absolute;top:26px;font:600 13px "Nunito Sans",sans-serif;font-style:normal;color:var(--soft);transform:translateX(-50%);opacity:0;transition:opacity .45s}
+.cl-0{left:0;transform:none!important;opacity:1!important}.cl-36{left:36%}.cl-47{left:47%}.cl-90{left:90%}
+.clist{margin:0;padding-left:1.3em;font-size:15px;line-height:1.45}
+.clist li{opacity:.18;transition:opacity .45s}
+.clist b.emi{color:#ff7a6b}
+.casc.k1 .cb-cel,.casc.k1 .cl-90{opacity:1}
+.casc.k2 .cb-prom,.casc.k2 .cl-36{opacity:1}
+.casc.k3 .cb-exc{opacity:1}
+.casc.k4 .cb-emi,.casc.k4 .cl-47{opacity:1}
+.casc.k5 .cb-exc{opacity:0}
+.casc.k1 .clist li[data-k="1"],.casc.k2 .clist li[data-k="2"],.casc.k3 .clist li[data-k="3"],.casc.k4 .clist li[data-k="4"],.casc.k5 .clist li[data-k="5"]{opacity:1}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:10px max(5vw,16px);background:linear-gradient(transparent,rgba(16,11,32,.92) 40%);z-index:5}
 nav .bar{flex:1;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
 nav .bar i{display:block;height:100%;width:0;background:var(--coral);transition:width .25s}
@@ -172,14 +193,24 @@ a{color:var(--peach)}
   <h2>Regla 2: la celda decide si emigra</h2>
   <div class="split">
     <div>
-      <p>Se compara la celda con el promedio de su vecindad de 7 celdas:</p>
+      <p style="margin-top:0">Se compara la celda con el promedio de su vecindad de 7 celdas:</p>
       <div class="eq"><span style="text-decoration:overline">π</span><sub><i>ij</i></sub> = ( π<sub><i>ij</i></sub> + Σ<sub>vecinos</sub> π<sub><i>kl</i></sub> ) / 7</div>
       <div class="eq"><i>e</i><sub><i>ij</i></sub> = γ₁ · (π<sub><i>ij</i></sub> − <span style="text-decoration:overline">π</span><sub><i>ij</i></sub>) &nbsp;si π<sub><i>ij</i></sub> &gt; <span style="text-decoration:overline">π</span><sub><i>ij</i></sub>, &nbsp;si no 0</div>
-      <ul>
-        <li>Es la <b>presión por hacinamiento</b>: se van de donde hay más hacia donde hay menos.</li>
-        <li>Emigra γ₁ = 0,8 del exceso sobre el promedio.</li>
-        <li>Es determinista: no hay azar en esta regla.</li>
-      </ul>
+      <p style="margin:.3em 0">Es la <b>presión por hacinamiento</b>: se van de donde hay más hacia donde hay menos. Sin azar.</p>
+      <div class="card casc" id="casc">
+        <div class="casc-h"><h3>El ejemplo, contado en escarabajos (C = 100)</h3><button id="casc-b" type="button">Ver de nuevo</button></div>
+        <div class="cbar" aria-hidden="true">
+          <i class="cb-cel"></i><i class="cb-exc"></i><i class="cb-emi"></i><span class="cb-prom"></span>
+          <em class="cl-0">0</em><em class="cl-36">36</em><em class="cl-47">47</em><em class="cl-90">90</em>
+        </div>
+        <ol class="clist">
+          <li data-k="1">Tu celda tiene <b>90</b> escarabajos (π = 0,9).</li>
+          <li data-k="2">Promedio de la vecindad: <b>36</b>. Es sólo la referencia.</li>
+          <li data-k="3">Exceso: 90 − 36 = <b>54</b> por sobre el promedio.</li>
+          <li data-k="4">Emigra el 80% del exceso: 0,8 × 54 ≈ <b class="emi">43</b>.</li>
+          <li data-k="5">Quedan en la celda: 90 − 43 = <b>47</b>.</li>
+        </ol>
+      </div>
     </div>
     <div class="fig"><svg id="sv-emision" viewBox="0 0 580 380" preserveAspectRatio="xMidYMid meet" aria-label="Ejemplo numérico de la emisión"></svg></div>
   </div>
@@ -624,6 +655,25 @@ function paso(P, R, C, p, M) {
     <text x="334" y="310" fill="#cdbcd9" font-size="15">≈ ${Math.round(e*100)} escarabajos (con C = 100)</text>
     <text x="40" y="356" fill="#cdbcd9" font-size="14">Borde blanco: la celda que emite. Números de ejemplo.</text></g>`;
   sv.innerHTML = h;
+}
+
+/* ---------- 5b. cascada de la emisión ---------- */
+{
+  const box = document.getElementById('casc');
+  let k = 0, t0 = 0;
+  const set = n => { k = n; box.className = 'card casc' + Array.from({length:n}, (_,q) => ' k'+(q+1)).join(''); };
+  const replay = () => { set(0); t0 = performance.now(); };
+  document.getElementById('casc-b').onclick = replay;
+  if (reduce) set(5);
+  let was = false;
+  function tick(ts){ requestAnimationFrame(tick);
+    const on = isOn(box);
+    if (on && !was && !reduce) replay();
+    was = on;
+    if (!on || reduce) return;
+    const n = Math.min(5, Math.floor((ts - t0) / 1100));
+    if (n !== k) set(n); }
+  requestAnimationFrame(tick);
 }
 
 /* ---------- 6. curva de supervivencia ---------- */
