@@ -35,7 +35,6 @@ src/escarabajos/
   viz.py          gráficos, GIF y curvas de escalamiento
 scripts/          simular.py, simular_bsp.py, benchmark.py
 tests/            tests planificados (marcados como skip)
-slurm/            script para el clúster Xi
 datos/            mapas de entrada (.npy)
 resultados/       salidas (no se versionan)
 docs/             modelo, paralelización, referencias
@@ -51,7 +50,9 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**Lenguaje: C** (confirmado con el profesor). OpenMP literal (`#pragma omp parallel for`) más una biblioteca BSP tipo BSPlib. El clúster Xi trae OpenMPI 4.0.4 y GCC 11.3.
+**Lenguaje: C** (confirmado con el profesor). OpenMP literal (`#pragma omp parallel for`) más una biblioteca BSP tipo BSPlib.
+
+**Todo se ejecuta localmente**, en una sola máquina multinúcleo: no hay clúster. GCC con OpenMP para las hebras y BSPonMPI sobre OpenMPI para los procesadores BSP, que conviven en la misma máquina.
 
 > El esqueleto de `src/` todavía está en Python: queda portarlo a C. Mientras tanto sirve como referencia ejecutable del modelo.
 
@@ -85,8 +86,8 @@ pytest -q
 
 **Experimentos**
 - [ ] Tests de consistencia: OpenMP y BSP iguales al secuencial
-- [ ] Medir G y L en el clúster Xi
-- [ ] Escalamiento fuerte en el clúster Xi y comparación de los diseños A y B
+- [ ] Medir G y L en la máquina local
+- [ ] Escalamiento fuerte local, hasta los núcleos físicos, y comparación de los diseños A y B
 - [ ] Análisis de desbalance de carga
 - [ ] Calibración con la imagen aérea real (ScienceBase)
 

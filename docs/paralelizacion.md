@@ -2,7 +2,9 @@
 
 El autómata es un **stencil**: el estado nuevo de cada celda depende sólo de ella y de sus vecinas en el paso anterior.
 
-$$E^{(t+1)}[i,j] = f\big(E^{(t)}[i,j],\ V^{(t)}[i,j]\big)$$
+$$\pi_{ij}(t+1) = f\big(\pi_{ij}(t),\ V_{ij}(t)\big)$$
+
+Donde $\pi_{ij}(t)$ es la densidad de la celda $(i,j)$ en el año $t$ (la misma de [`modelo.md`](modelo.md)), $V_{ij}(t)$ son sus 6 vecinas en ese mismo año, y $\pi(t)$ sin índices es la grilla completa.
 
 El esquema híbrido es:
 
@@ -11,7 +13,7 @@ El esquema híbrido es:
 
 ## Reglas a respetar
 
-1. **Doble buffer.** Leer de `P(t)` y escribir en `P(t+1)`; al final del año se intercambian. Si no, una celda puede leer a una vecina ya actualizada (condición de carrera).
+1. **Doble buffer.** Leer de $\pi(t)$ y escribir en $\pi(t+1)$; al final del año se intercambian. Si no, una celda puede leer a una vecina ya actualizada (condición de carrera).
 2. **Gather, no scatter.** Cada celda suma lo que le llega de sus vecinas, en vez de "empujar" su emisión hacia ellas. Así cada hebra escribe sólo en sus propias celdas y no hacen falta candados.
 3. **Números aleatorios reproducibles.** Un RNG por contador, hash(semilla, año, celda, flujo), hace que el resultado no dependa del número de hebras ni de procesadores, y permite comparar contra la versión secuencial.
 
@@ -30,7 +32,9 @@ El costo de un superpaso es **w + h·G + L**:
 - **G:** costo de comunicar una unidad de mensaje.
 - **L:** costo de la sincronización.
 
-G y L son parámetros de la máquina y se miden en el clúster Xi con un programa de prueba.
+G y L son parámetros de la máquina y se miden con un programa de prueba en la misma máquina donde se corre todo.
+
+> **Ojo con medirlos localmente.** Al correr los p procesadores BSP en un solo computador, los mensajes no salen a una red: van por memoria compartida o por loopback. G y L salen bastante más chicos que en un clúster, así que el término de comunicación pesa menos de lo que pesaría de verdad. Hay que decirlo en el informe: la comparación entre diseños queda inclinada hacia el que ahorra cómputo, no hacia el que ahorra mensajes.
 
 ## Reparto y halos
 
@@ -75,7 +79,7 @@ Si cada procesador recibe **dos** filas de cada vecino, puede calcular por su cu
 
 $$T_{\text{año}}^{B} = w' + 4C\cdot G + L, \qquad w' > w_{\text{micro}} + w_{\text{disp}}$$
 
-B conviene cuando L es grande frente al costo de recalcular 2C celdas. Comparar A y B con los G y L medidos en Xi es uno de los experimentos.
+B conviene cuando L es grande frente al costo de recalcular 2C celdas. Comparar A y B con los G y L medidos localmente es uno de los experimentos, teniendo presente que esos valores subestiman el costo real de comunicar.
 
 **Ojo con la microescala en el diseño B:** es estocástica. Para que dos procesadores calculen igual la misma celda de borde, el RNG tiene que ser por contador (regla 3).
 
@@ -97,10 +101,12 @@ Experimentos propuestos:
 
 ## Experimentos de rendimiento
 
-- Escalamiento fuerte con 1, 2, 4, 8 y 16 núcleos: sólo OpenMP, sólo BSP e híbrido (por ejemplo 4 procesadores × 4 hebras).
-- Medición de G y L en el clúster Xi.
+Todo se corre en una sola máquina multinúcleo. Eso fija el techo: el escalamiento llega hasta los **núcleos físicos** disponibles, y p × hebras nunca debe pasarse de ese número, porque en cuanto hay más procesos que núcleos el tiempo que se mide es de competencia por la CPU y la curva de speedup deja de significar algo.
+
+- Escalamiento fuerte de 1 núcleo hasta el máximo de la máquina: sólo OpenMP, sólo BSP e híbrido (por ejemplo 4 procesadores × 2 hebras en 8 núcleos).
+- Medición de G y L en la misma máquina, con la advertencia de más arriba.
 - Diseño A contra diseño B.
-- Script: `slurm/escalamiento.slurm`.
+- Conviene fijar la frecuencia de la CPU o al menos repetir cada medición varias veces y quedarse con la mediana: en un equipo de escritorio el turbo y el térmico mueven los tiempos más que el paralelismo.
 
 ## Lenguaje: C
 
@@ -111,4 +117,4 @@ Consecuencias:
 - El cómputo local se paraleliza con directivas OpenMP.
 - Las primitivas BSP (`bsp_send`, `bsp_sync`) vienen de la biblioteca.
 - El esqueleto actual en `src/escarabajos/` está en Python y hay que portarlo a C; queda como referencia del modelo.
-- El clúster Xi trae GCC 11.3 y OpenMPI 4.0.4, suficiente para OpenMP y para BSPonMPI.
+- No hay clúster: todo corre en una máquina local, con GCC (OpenMP viene incluido) y BSPonMPI sobre OpenMPI.
