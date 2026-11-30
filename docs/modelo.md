@@ -4,7 +4,7 @@ Basado en **Liu & Estep (2025)**, *A multiscale stochastic cellular automata mod
 
 ## Qué representa cada celda
 
-Cada celda es un **parche de bosque**, no un árbol. Su estado es la **densidad de escarabajos** $\pi_{ij}(t) \in [0, 1]$: 0 es sin escarabajos y 1 es la capacidad máxima. La grilla es **hexagonal**: cada celda tiene 6 vecinos, y la vecindad completa son 7 celdas (ella más sus vecinos).
+Cada **celda** (*cell* en el paper) es un trozo de bosque que puede tener un árbol o muchos; en la calibración del paper mide unos 1,8 km por lado. Ojo: en el paper *patch* se usa para las **manchas** de infestación, no para las celdas. Su estado es la **densidad de escarabajos** $\pi_{ij}(t) \in [0, 1]$: 0 es sin escarabajos y 1 es la capacidad máxima. La grilla es **hexagonal**: cada celda tiene 6 vecinos, y la vecindad completa son 7 celdas (ella más sus vecinos).
 
 ## Un paso de tiempo (un año)
 
