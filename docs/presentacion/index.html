@@ -108,7 +108,7 @@ a{color:var(--peach)}
         <li><b>Estado:</b> densidad de escarabajos π<sub>ij</sub>(t) ∈ [0, 1]. 0 es sin escarabajos y 1 es la capacidad máxima. En el paper: <i>"the (average) density of a population in the cell"</i>.</li>
         <li><b>Paso de tiempo:</b> Δt = 1 año.</li>
         <li><b>Vecinos según la paridad de la columna:</b> las columnas impares están desplazadas media celda hacia abajo.</li>
-        <li><b>Fronteras absorbentes:</b> fuera del mapa hay celdas fantasma con 0 que reciben escarabajos pero no los devuelven.</li>
+        <li><b>Fronteras absorbentes:</b> los escarabajos que salen del mapa se pierden. Afuera hay celdas fantasma con densidad 0: reciben a los que cruzan el borde, pero nunca los envían de vuelta al mapa.</li>
       </ul>
     </div>
     <div class="fig"><canvas id="cv-vecindad"></canvas><div class="cap">Cada número es la densidad de escarabajos de la celda (0 = sin escarabajos, 1 = llena). Pasa el cursor o toca una celda para ver sus vecinos.</div></div>
