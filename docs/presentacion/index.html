@@ -111,7 +111,7 @@ a{color:var(--peach)}
         <li><b>Fronteras absorbentes:</b> fuera del mapa hay celdas fantasma con 0 que reciben escarabajos pero no los devuelven.</li>
       </ul>
     </div>
-    <div class="fig"><canvas id="cv-vecindad"></canvas><div class="cap">Pasa el cursor o toca una celda para ver sus 6 vecinos.</div></div>
+    <div class="fig"><canvas id="cv-vecindad"></canvas><div class="cap">Cada número es la densidad de escarabajos de la celda (0 = sin escarabajos, 1 = llena). Pasa el cursor o toca una celda para ver sus vecinos.</div></div>
   </div>
 </section>
 
@@ -528,23 +528,33 @@ function paso(P, R, C, p, M) {
 {
   const cv = document.getElementById('cv-vecindad');
   const R=7, C=9; let sel=[3,4];
+  // densidades de ejemplo: una zona infestada alrededor de (3, 4)
+  seed = 21;
+  const D = [];
+  for (let i=0;i<R;i++) for (let j=0;j<C;j++){
+    const dy = (i + 0.5*(j%2)) - 3.5, dx = (j - 4)*0.87;
+    const v = 0.95 - 0.27*Math.hypot(dx, dy) + (rnd()-0.5)*0.25;
+    D.push(Math.max(0, Math.min(1, Math.round(v*10)/10))); }
   const st = setup(cv, () => draw());
   function draw(){ const {ctx,W,H}=st; if(!W) return;
     ctx.clearRect(0,0,W,H);
-    const L = layout(R,C,W,H-40,24); const ns = neigh(sel[0],sel[1],R,C).map(([a,b])=>a+','+b);
-    ctx.font = `600 ${Math.max(11,L.s*0.34)}px "Nunito Sans",sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
-    for (let i=0;i<R;i++) for (let j=0;j<C;j++){ const [x,y]=center(L,i,j);
+    const L = layout(R,C,W,H-118,16); L.oy += 52; const ns = neigh(sel[0],sel[1],R,C).map(([a,b])=>a+','+b);
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    for (let i=0;i<R;i++) for (let j=0;j<C;j++){ const [x,y]=center(L,i,j), v=D[i*C+j];
+      hexPath(ctx,x,y,L.s*0.9);
+      ctx.fillStyle = v>0 ? heat(v) : '#2b2150'; ctx.globalAlpha = v>0 ? 0.35+0.65*v : 1; ctx.fill(); ctx.globalAlpha=1;
       const es = i===sel[0]&&j===sel[1], nb = ns.includes(i+','+j);
-      hexPath(ctx,x,y,L.s*0.94);
-      ctx.fillStyle = es ? '#ff7a6b' : nb ? '#ffc48a' : (j%2 ? '#2b2150' : '#30255a'); ctx.fill();
-      ctx.strokeStyle='#4a3a78'; ctx.lineWidth=1; ctx.stroke();
-      ctx.fillStyle = es||nb ? '#2a0f1a' : '#9c8bb8';
-      if (L.s > 22) ctx.fillText(i+','+j, x, y); }
-    ctx.fillStyle='#cdbcd9'; ctx.textAlign='left'; ctx.font='600 14px "Nunito Sans",sans-serif';
-    ctx.fillText(`Celda (${sel[0]}, ${sel[1]}): columna ${sel[1]%2 ? 'impar' : 'par'}`, 14, 18);
+      if (es||nb){ hexPath(ctx,x,y,L.s*0.86); ctx.lineWidth = es?4:3; ctx.strokeStyle = es?'#ffffff':'#7ac8ff'; ctx.stroke(); }
+      ctx.font = `${es?700:600} ${Math.max(11,L.s*0.36)}px "Nunito Sans",sans-serif`;
+      ctx.fillStyle = v>0.25 ? '#2a0f1a' : '#b9a8d3';
+      if (L.s > 18) ctx.fillText(v.toFixed(1).replace('.',','), x, y); }
+    ctx.textAlign='left'; ctx.font='600 14px "Nunito Sans",sans-serif'; ctx.fillStyle='#f6ece6';
+    const v=D[sel[0]*C+sel[1]];
+    ctx.fillText(`Celda (fila ${sel[0]}, columna ${sel[1]}) · columna ${sel[1]%2 ? 'impar' : 'par'} · densidad ${v.toFixed(1).replace('.',',')}`, 14, 18);
+    ctx.fillStyle='#7ac8ff'; ctx.fillText('borde celeste: sus 6 vecinos', 14, 38);
   }
   const pick = e => { const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
-    const L = layout(R,C,st.W,st.H-40,24); let best=null, bd=1e9;
+    const L = layout(R,C,st.W,st.H-118,16); L.oy += 52; let best=null, bd=1e9;
     for (let i=0;i<R;i++) for (let j=0;j<C;j++){ const [x,y]=center(L,i,j), d=(x-mx)**2+(y-my)**2; if(d<bd){bd=d;best=[i,j];} }
     if (best && bd < (L.s*1.1)**2 && (best[0]!==sel[0]||best[1]!==sel[1])) { sel=best; draw(); } };
   cv.addEventListener('pointermove', pick); cv.addEventListener('pointerdown', pick);
