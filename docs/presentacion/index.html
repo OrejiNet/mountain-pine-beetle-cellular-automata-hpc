@@ -146,19 +146,23 @@ a{color:var(--peach)}
 
 <!-- 4. Regla 1 -->
 <section class="slide" data-anim="micro">
-  <h2>Regla 1: la población crece o decrece dentro de la celda</h2>
+  <h2>Regla 1: crecer o decrecer dentro de la celda</h2>
   <div class="split">
     <div>
-      <p>Proceso estocástico de nacimiento y muerte, <b>sin mirar a las vecinas</b>. Se parte de X = round(π·C) individuos y se dan N = 100 pasos chicos (Δτ = 1/N):</p>
-      <div class="eq">P(<i>n</i> → <i>n</i>+1) = <i>b</i>·<i>n</i>·(1 − <i>n</i>/<i>C</i>)·Δτ</div>
-      <div class="eq">P(<i>n</i> → <i>n</i>−1) = <i>d</i>·<i>n</i>·Δτ</div>
-      <p>Se repite en M = 20 réplicas y la nueva densidad es el promedio dividido por C.</p>
+      <p>Nacimientos y muertes al azar, <b>sin mirar a las vecinas</b>. Primero la densidad se pasa a escarabajos:</p>
+      <div class="eq"><i>n</i>₀ = π · <i>C</i></div>
+      <p style="color:var(--soft);font-size:15px;margin-top:-4px">Redondeado al entero. Ej.: π = 0,3 y C = 100 → 30 escarabajos.</p>
+      <p>Luego, en cada uno de N = 100 pasos chicos (Δτ = 1/N):</p>
+      <div class="eq">P(<i>n</i> → <i>n</i>+1) = <i>b</i>·<i>n</i>·(1 − <i>n</i>/<i>C</i>)·Δτ<br>P(<i>n</i> → <i>n</i>−1) = <i>d</i>·<i>n</i>·Δτ</div>
+      <p>Se repite M = 20 veces y se promedia: π nuevo = promedio de n / C.</p>
       <ul>
-        <li>Una celda vacía <b>no crece sola</b>: sin escarabajos no hay nacimientos.</li>
-        <li>Una celda infestada tiende a C(1 − d/b) = <b>80 individuos</b>, es decir, densidad 0,8.</li>
+        <li>Si <b>π = 0</b>, entonces n₀ = 0: no hay nacimientos y la celda <b>sigue vacía</b> hasta que le lleguen escarabajos de sus vecinas (Regla 3).</li>
+        <li>Una celda infestada tiende a C(1 − d/b) = <b>80 escarabajos</b> (densidad 0,8).</li>
       </ul>
     </div>
-    <div class="fig"><canvas id="cv-micro"></canvas><div class="cap">20 réplicas desde 10 individuos durante 10 años. <button id="b-micro" style="pointer-events:auto;min-height:36px;margin-left:8px">Simular otra vez</button></div></div>
+    <div class="fig"><canvas id="cv-micro"></canvas>
+      <button id="b-micro" style="position:absolute;top:10px;right:10px;min-height:36px">Simular otra vez</button>
+      <div class="cap">Coral: 20 réplicas de una celda con π = 0,1 (10 escarabajos). Gris: celda con π = 0.</div></div>
   </div>
 </section>
 
@@ -574,15 +578,17 @@ function paso(P, R, C, p, M) {
           if(u<bn)X++; else if(u<bn+dn)X--; } pts.push(X); }
       tray.push(pts); } draw(); }
   function draw(){ const {ctx,W,H}=st; if(!W||!tray.length) return; ctx.clearRect(0,0,W,H);
-    const m={l:48,r:20,t:24,b:104}, w=W-m.l-m.r, h=H-m.t-m.b, X=t=>m.l+t/10*w, Y=v=>m.t+h-v/100*h;
+    const m={l:48,r:20,t:56,b:96}, w=W-m.l-m.r, h=H-m.t-m.b, X=t=>m.l+t/10*w, Y=v=>m.t+h-v/100*h;
     ctx.strokeStyle='#3a2d5c'; ctx.fillStyle='#cdbcd9'; ctx.font='14px "Nunito Sans",sans-serif'; ctx.lineWidth=1;
     for (const v of [0,20,40,60,80,100]){ ctx.beginPath(); ctx.moveTo(m.l,Y(v)); ctx.lineTo(m.l+w,Y(v)); ctx.stroke(); ctx.textAlign='right'; ctx.fillText(v, m.l-8, Y(v)+5); }
     ctx.textAlign='center'; for (let t=0;t<=10;t+=2) ctx.fillText(t, X(t), m.t+h+20);
     ctx.fillText('años', m.l+w/2, m.t+h+40);
     ctx.setLineDash([6,5]); ctx.strokeStyle='#ffc48a'; ctx.beginPath(); ctx.moveTo(m.l,Y(80)); ctx.lineTo(m.l+w,Y(80)); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle='#ffc48a'; ctx.textAlign='left'; ctx.fillText('equilibrio C(1 − d/b) = 80', m.l+8, Y(80)-8);
+    ctx.lineWidth=3; ctx.strokeStyle='#9c8bb8'; ctx.beginPath(); ctx.moveTo(X(0),Y(0)-1.5); ctx.lineTo(X(10),Y(0)-1.5); ctx.stroke();
+    ctx.fillStyle='#9c8bb8'; ctx.textAlign='right'; ctx.fillText('π = 0: siempre 0', m.l+w, Y(0)-10);
     ctx.lineWidth=1.6; for (const pts of tray){ ctx.strokeStyle='rgba(255,122,107,.55)'; ctx.beginPath(); pts.forEach((v,t)=>ctx.lineTo(X(t),Y(v))); ctx.stroke(); }
-    ctx.fillStyle='#cdbcd9'; ctx.textAlign='left'; ctx.fillText('individuos en la celda', m.l, 16);
+    ctx.fillStyle='#cdbcd9'; ctx.textAlign='left'; ctx.fillText('escarabajos en la celda (n)', m.l, 30);
   }
   document.getElementById('b-micro').onclick = simular; simular();
 }
