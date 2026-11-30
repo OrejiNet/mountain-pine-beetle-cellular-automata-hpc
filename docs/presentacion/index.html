@@ -34,7 +34,7 @@ ul{margin:.4em 0;padding-left:1.1em}li{margin:.35em 0}
 b{color:var(--peach);font-weight:700}
 .eq{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:clamp(18px,1.7vw,23px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:.6em 0;overflow-x:auto;white-space:nowrap}
 .eq i{color:var(--peach)}
-.cap{position:absolute;left:14px;bottom:12px;right:14px;font-size:14px;color:var(--soft);pointer-events:none}
+.cap{position:absolute;left:10px;bottom:10px;right:10px;font-size:14px;color:var(--soft);pointer-events:none;background:rgba(23,17,43,.82);padding:6px 10px;border-radius:8px}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-family:Poppins,sans-serif;font-weight:500;color:var(--peach)}
@@ -93,7 +93,7 @@ a{color:var(--peach)}
         <li>Modelo base: <b>Liu &amp; Estep (2025)</b>, <i>Royal Society Open Science</i>: un autómata estocástico en dos escalas, con código público y calibrado con una imagen aérea real.</li>
       </ul>
     </div>
-    <div class="fig"><canvas id="cv-bosque"></canvas><div class="cap">Los pinos rojizos están muertos ("ataque rojo"); la mancha crece desde un foco.</div></div>
+    <div class="fig"><canvas id="cv-bosque"></canvas><div class="cap">Los pinos rojizos están muertos: <i>"dead pine trees in red from MPB attacks"</i> (Liu &amp; Estep 2025, §4.3.2). Las manchas son las <i>"patches of infestation"</i> de su figura 1.</div></div>
   </div>
 </section>
 
@@ -104,7 +104,8 @@ a{color:var(--peach)}
     <div>
       <ul>
         <li><b>Grilla hexagonal:</b> 6 vecinos, todos a la misma distancia. La vecindad completa son 7 celdas (la celda y sus vecinos).</li>
-        <li><b>Estado:</b> densidad de escarabajos π<sub>ij</sub>(t) ∈ [0, 1]. 0 es sin escarabajos y 1 es la capacidad máxima.</li>
+        <li><b>Celda (en el paper, <i>cell</i>):</b> un trozo de bosque que puede tener un árbol o muchos. En la calibración del paper, 32 × 32 celdas cubren 58 × 58 km: unos 1,8 km por celda.</li>
+        <li><b>Estado:</b> densidad de escarabajos π<sub>ij</sub>(t) ∈ [0, 1]. 0 es sin escarabajos y 1 es la capacidad máxima. En el paper: <i>"the (average) density of a population in the cell"</i>.</li>
         <li><b>Paso de tiempo:</b> Δt = 1 año.</li>
         <li><b>Vecinos según la paridad de la columna:</b> las columnas impares están desplazadas media celda hacia abajo.</li>
         <li><b>Fronteras absorbentes:</b> fuera del mapa hay celdas fantasma con 0 que reciben escarabajos pero no los devuelven.</li>
