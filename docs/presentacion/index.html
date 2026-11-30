@@ -159,7 +159,7 @@ a{color:var(--peach)}
         <div class="eq" style="margin:.4em 0;font-size:18px">nace: <i>b</i>·<i>n</i>·(1 − <i>n</i>/<i>C</i>) / 100 &nbsp;&nbsp; muere: <i>d</i>·<i>n</i> / 100</div>
         <span class="ej">Con 30 escarabajos: nace 21%, muere 6%, nada 73%.</span></div></div>
       <div class="paso"><span class="pn">3</span><div><b>Repetir 20 veces y promediar</b>, porque es al azar. El promedio dividido por C es la nueva densidad π.</div></div>
-      <p style="margin:0;color:var(--soft);font-size:15px">Una celda vacía (π = 0) no crece sola; sólo se coloniza por la Regla 3. Una infestada se estabiliza en unos 80 (π ≈ 0,8).</p>
+      <p style="margin:0;color:var(--soft);font-size:15px">Una celda vacía (π = 0) no crece sola; sólo se coloniza por la Regla 3. Una infestada sube hasta unos 80 escarabajos y ahí se queda: con 80, nacer (16%) y morir (16%) son igual de probables.</p>
     </div>
     <div class="fig"><canvas id="cv-micro"></canvas>
       <button id="b-micro" style="position:absolute;top:10px;right:10px;min-height:36px">Simular otra vez</button>
@@ -579,17 +579,20 @@ function paso(P, R, C, p, M) {
           if(u<bn)X++; else if(u<bn+dn)X--; } pts.push(X); }
       tray.push(pts); } draw(); }
   function draw(){ const {ctx,W,H}=st; if(!W||!tray.length) return; ctx.clearRect(0,0,W,H);
-    const m={l:48,r:20,t:56,b:96}, w=W-m.l-m.r, h=H-m.t-m.b, X=t=>m.l+t/10*w, Y=v=>m.t+h-v/100*h;
+    const m={l:70,r:20,t:56,b:96}, w=W-m.l-m.r, h=H-m.t-m.b, X=t=>m.l+t/10*w, Y=v=>m.t+h-v/100*h;
     ctx.strokeStyle='#3a2d5c'; ctx.fillStyle='#cdbcd9'; ctx.font='14px "Nunito Sans",sans-serif'; ctx.lineWidth=1;
     for (const v of [0,20,40,60,80,100]){ ctx.beginPath(); ctx.moveTo(m.l,Y(v)); ctx.lineTo(m.l+w,Y(v)); ctx.stroke(); ctx.textAlign='right'; ctx.fillText(v, m.l-8, Y(v)+5); }
     ctx.textAlign='center'; for (let t=0;t<=10;t+=2) ctx.fillText(t, X(t), m.t+h+20);
-    ctx.fillText('años', m.l+w/2, m.t+h+40);
+    
     ctx.setLineDash([6,5]); ctx.strokeStyle='#ffc48a'; ctx.beginPath(); ctx.moveTo(m.l,Y(80)); ctx.lineTo(m.l+w,Y(80)); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle='#ffc48a'; ctx.textAlign='left'; ctx.fillText('equilibrio C(1 − d/b) = 80', m.l+8, Y(80)-8);
     ctx.lineWidth=3; ctx.strokeStyle='#9c8bb8'; ctx.beginPath(); ctx.moveTo(X(0),Y(0)-1.5); ctx.lineTo(X(10),Y(0)-1.5); ctx.stroke();
     ctx.fillStyle='#9c8bb8'; ctx.textAlign='right'; ctx.fillText('π = 0: siempre 0', m.l+w, Y(0)-10);
     ctx.lineWidth=1.6; for (const pts of tray){ ctx.strokeStyle='rgba(255,122,107,.55)'; ctx.beginPath(); pts.forEach((v,t)=>ctx.lineTo(X(t),Y(v))); ctx.stroke(); }
-    ctx.fillStyle='#cdbcd9'; ctx.textAlign='left'; ctx.fillText('escarabajos en la celda (n)', m.l, 30);
+    ctx.strokeStyle='#cdbcd9'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(m.l,m.t-6); ctx.lineTo(m.l,m.t+h); ctx.lineTo(m.l+w+6,m.t+h); ctx.stroke();
+    ctx.fillStyle='#f6ece6'; ctx.font='600 14px "Nunito Sans",sans-serif'; ctx.textAlign='center';
+    ctx.fillText('años', m.l+w/2, m.t+h+42);
+    ctx.save(); ctx.translate(18, m.t+h/2); ctx.rotate(-Math.PI/2); ctx.fillText('escarabajos en la celda (n)', 0, 0); ctx.restore();
   }
   document.getElementById('b-micro').onclick = simular; simular();
 }
