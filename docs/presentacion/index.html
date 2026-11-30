@@ -72,6 +72,10 @@ pre .c{color:#a58fc2}
 .vr>span:last-child{font-size:15px;color:var(--ink)}
 .ar{align-self:center;font:500 26px Poppins,sans-serif;color:var(--coral)}
 @media(max-width:900px){.flow{grid-template-columns:minmax(0,1fr);max-height:none}.ar{transform:rotate(90deg);justify-self:center}}
+.pasos{display:flex;flex-direction:column;gap:10px}
+.paso{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:16px}
+.pn{width:30px;height:30px;border-radius:50%;background:var(--coral);color:#2a0f1a;font:700 16px Poppins,sans-serif;display:grid;place-items:center}
+.ej{color:var(--soft);font-size:15px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:10px max(5vw,16px);background:linear-gradient(transparent,rgba(16,11,32,.92) 40%);z-index:5}
 nav .bar{flex:1;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
 nav .bar i{display:block;height:100%;width:0;background:var(--coral);transition:width .25s}
@@ -148,21 +152,18 @@ a{color:var(--peach)}
 <section class="slide" data-anim="micro">
   <h2>Regla 1: crecer o decrecer dentro de la celda</h2>
   <div class="split">
-    <div>
-      <p>Nacimientos y muertes al azar, <b>sin mirar a las vecinas</b>. Primero la densidad se pasa a escarabajos:</p>
-      <div class="eq"><i>n</i>₀ = π · <i>C</i></div>
-      <p style="color:var(--soft);font-size:15px;margin-top:-4px">Redondeado al entero. Ej.: π = 0,3 y C = 100 → 30 escarabajos.</p>
-      <p>Luego, en cada uno de N = 100 pasos chicos (Δτ = 1/N):</p>
-      <div class="eq">P(<i>n</i> → <i>n</i>+1) = <i>b</i>·<i>n</i>·(1 − <i>n</i>/<i>C</i>)·Δτ<br>P(<i>n</i> → <i>n</i>−1) = <i>d</i>·<i>n</i>·Δτ</div>
-      <p>Se repite M = 20 veces y se promedia: π nuevo = promedio de n / C.</p>
-      <ul>
-        <li>Si <b>π = 0</b>, entonces n₀ = 0: no hay nacimientos y la celda <b>sigue vacía</b> hasta que le lleguen escarabajos de sus vecinas (Regla 3).</li>
-        <li>Una celda infestada tiende a C(1 − d/b) = <b>80 escarabajos</b> (densidad 0,8).</li>
-      </ul>
+    <div class="pasos">
+      <p style="margin:0">Durante el año, dentro de cada celda nacen y mueren escarabajos <b>al azar</b>. Las vecinas no influyen.</p>
+      <div class="paso"><span class="pn">1</span><div><b>Pasar de densidad a escarabajos:</b> n = π · C.<br><span class="ej">Ej.: π = 0,3 y caben C = 100 → parte con 30 escarabajos.</span></div></div>
+      <div class="paso"><span class="pn">2</span><div><b>Dividir el año en 100 momentos.</b> En cada uno puede nacer uno, morir uno o no pasar nada:
+        <div class="eq" style="margin:.4em 0;font-size:18px">nace: <i>b</i>·<i>n</i>·(1 − <i>n</i>/<i>C</i>) / 100 &nbsp;&nbsp; muere: <i>d</i>·<i>n</i> / 100</div>
+        <span class="ej">Con 30 escarabajos: nace 21%, muere 6%, nada 73%. Los nacimientos se frenan al llenarse la celda.</span></div></div>
+      <div class="paso"><span class="pn">3</span><div><b>Repetir 20 veces y promediar</b>, porque es al azar. El promedio dividido por C es la nueva densidad π.</div></div>
+      <p style="margin:0;color:var(--soft);font-size:15px">Una celda vacía (π = 0) no crece sola: sólo se coloniza si le llegan escarabajos de sus vecinas (Regla 3). Una infestada se estabiliza en unos 80 (π ≈ 0,8).</p>
     </div>
     <div class="fig"><canvas id="cv-micro"></canvas>
       <button id="b-micro" style="position:absolute;top:10px;right:10px;min-height:36px">Simular otra vez</button>
-      <div class="cap">Coral: 20 réplicas de una celda con π = 0,1 (10 escarabajos). Gris: celda con π = 0.</div></div>
+      <div class="cap">Coral: 20 réplicas, celda con π = 0,1. Gris: celda vacía.</div></div>
   </div>
 </section>
 
