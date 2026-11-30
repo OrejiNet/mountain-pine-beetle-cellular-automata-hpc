@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Simulación en un proceso (NumPy, Numba secuencial o Numba paralelo).
+"""Simulación en un procesador (NumPy, Numba secuencial o Numba paralelo = OpenMP).
 
 Uso previsto:
     python scripts/simular.py --rows 50 --cols 50 --steps 60 --gif

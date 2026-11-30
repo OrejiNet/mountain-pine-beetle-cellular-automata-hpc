@@ -1,4 +1,4 @@
-"""Bucle de simulación en un solo proceso.
+"""Bucle de simulación en un solo procesador (sin BSP).
 
 Backends previstos:
     "numpy"     : referencia en NumPy puro (para verificar)

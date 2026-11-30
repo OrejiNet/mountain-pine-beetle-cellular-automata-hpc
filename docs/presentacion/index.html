@@ -10,7 +10,7 @@
 <style>
 /* VOICE  clase de magíster: técnica pero cálida, la misma noche lofi de la portada del repo
    IDEA   un bosque al atardecer visto como grilla: cada diapositiva es un pedazo del mismo bosque
-   PICTURE canvas vivos: vecindad hexagonal, trayectorias estocásticas, el autómata corriendo, procesos MPI con halos
+   PICTURE canvas vivos: vecindad hexagonal, trayectorias estocásticas, el autómata corriendo, procesadores BSP con halos
    COLOUR fondo índigo noche, tinta crema, durazno y coral para la infestación, óxido para pinos muertos
    TYPE   Poppins para títulos, Nunito Sans para texto
    LAYOUT diapositivas 16:9 con scroll lateral; texto a la izquierda y figura a la derecha, o figura bajo el título; en teléfono todo apilado */
@@ -77,7 +77,7 @@ a{color:var(--peach)}
 <section class="slide cover" data-anim="portada">
   <div class="fig"><canvas id="cv-portada"></canvas></div>
   <h1>Escarabajo del pino de montaña</h1>
-  <p class="lead">Reglas del autómata celular estocástico y su paralelización híbrida con MPI + Numba</p>
+  <p class="lead">Reglas del autómata celular estocástico y su paralelización híbrida BSP + OpenMP</p>
   <p class="team">Cristopher Angulo · Estrella Parraguez · Pablo Figueroa — Computación Paralela, USACH</p>
 </section>
 
@@ -131,8 +131,8 @@ a{color:var(--peach)}
           <li><code>P</code>: π en el año t, con una celda de relleno por borde</li>
           <li><code>E</code>: lo que emite cada celda (e)</li>
           <li><code>Pn</code>: π en el año t+1 (doble buffer)</li>
-          <li><code>fila_inicio</code>: fila global de la primera fila del proceso</li>
-          <li><code>rank</code>: número del proceso MPI</li>
+          <li><code>fila_inicio</code>: fila global de la primera fila del procesador</li>
+          <li><code>bsp_pid()</code>: número del procesador (0 … p−1)</li>
         </ul>
       </div>
     </div>
@@ -240,45 +240,73 @@ a{color:var(--peach)}
   <div class="cols">
     <div class="card"><h3>Doble buffer</h3>Se lee de P(t) y se escribe en P(t+1); al final se intercambian. Si no, una celda lee a una vecina ya actualizada y hay una condición de carrera.</div>
     <div class="card"><h3>Gather, no scatter</h3>Cada celda suma lo que le llega en vez de "empujar" a sus vecinas. Así cada hilo escribe sólo en sus celdas y no hacen falta candados.</div>
-    <div class="card"><h3>Azar reproducible</h3>Un RNG por contador: hash(semilla, año, celda, flujo). El resultado no depende de cuántos hilos o procesos hay, y se puede verificar contra la versión secuencial.</div>
-    <div class="card"><h3>Relleno de una celda</h3>Cada bloque tiene una fila y columna extra: en el borde del mapa es la frontera absorbente y entre procesos es el halo.</div>
+    <div class="card"><h3>Azar reproducible</h3>Un RNG por contador: hash(semilla, año, celda, flujo). El resultado no depende de cuántas hebras o procesadores hay, y se puede verificar contra la versión secuencial.</div>
+    <div class="card"><h3>Relleno de una celda</h3>Cada bloque tiene una fila y columna extra: en el borde del mapa es la frontera absorbente y entre procesadores es el halo.</div>
   </div>
 </section>
 
 <!-- 10. Híbrida -->
 <section class="slide" data-anim="hibrida">
-  <h2>Paralelización híbrida: MPI entre procesos, hilos dentro</h2>
+  <h2>Paralelización híbrida: BSP entre procesadores, OpenMP dentro</h2>
   <div class="split">
     <div>
       <ul>
-        <li><b>MPI (memoria distribuida):</b> la grilla se reparte en franjas de filas, una por proceso.</li>
-        <li><b>Halos:</b> cada proceso guarda una fila extra arriba y abajo con la copia de la fila borde de su vecino. Se intercambian con <code>Sendrecv</code>.</li>
-        <li><b>Numba (memoria compartida, como OpenMP):</b> dentro de cada proceso, <code>prange</code> reparte las filas entre hilos, igual que <code>#pragma omp parallel for</code>.</li>
-        <li>Ejemplo: 4 nodos × 4 hilos = 16 núcleos en el clúster Xi (SLURM, OpenMPI 4.0.4).</li>
+        <li><b>BSP (memoria distribuida):</b> la grilla se reparte en franjas de filas, una por procesador. El programa avanza en <b>superpasos</b>: cómputo local, envío de mensajes y barrera.</li>
+        <li><b>Halos:</b> cada procesador guarda una fila extra arriba y abajo. Al final de un superpaso hace <code>bsp_send</code> de sus filas borde a los vecinos; después de <code>bsp_sync()</code> las lee con <code>bsp_get_message()</code>.</li>
+        <li><b>OpenMP (memoria compartida):</b> dentro de cada procesador, el cómputo local se reparte entre hebras con <code>#pragma omp parallel for</code> sobre las filas. En Python, el equivalente es <code>prange</code> de Numba.</li>
+        <li>Ejemplo: 4 procesadores BSP × 4 hebras = 16 núcleos en el clúster Xi.</li>
       </ul>
     </div>
-    <div class="fig"><canvas id="cv-hibrida"></canvas><div class="cap" id="cap-hibrida">Fase: microescala</div></div>
+    <div class="fig"><canvas id="cv-hibrida"></canvas><div class="cap" id="cap-hibrida">Fase: cómputo</div></div>
   </div>
 </section>
 
 <!-- 11. BSP -->
 <section class="slide" data-anim="bsp">
-  <h2>Cada año es un superpaso BSP</h2>
+  <h2>Cada año son dos superpasos BSP</h2>
   <div class="split">
     <div class="steps" id="bsp-steps"></div>
     <div>
-<pre><span class="c"># cada proceso MPI (rank) ejecuta:</span>
-for t in range(años):
-    microescala(P)          <span class="c"># prange: hilos</span>
-    intercambiar_halos(P)   <span class="c"># Sendrecv ↑↓</span>
-    emision(P, E)           <span class="c"># prange</span>
-    intercambiar_halos(E)   <span class="c"># Sendrecv ↑↓</span>
-    actualizacion(P, E, Pn) <span class="c"># prange</span>
-    P, Pn = Pn, P           <span class="c"># doble buffer</span>
-    allreduce(estadísticas)</pre>
-      <p>Dos rondas de comunicación por año: la emisión necesita los vecinos de P, y la actualización necesita lo que emiten los vecinos (E). El costo de comunicar es una fila por vecino, mientras que el cálculo crece con el área del bloque.</p>
+<pre><span class="c"># cada procesador p = bsp_pid() ejecuta, cada año:</span>
+<span class="c"># ---- superpaso 1 ----</span>
+microescala(P)              <span class="c"># omp parallel for</span>
+bsp_send(p-1, P[primera fila])
+bsp_send(p+1, P[última fila])
+bsp_sync()                  <span class="c"># barrera: llegan los halos</span>
+leer_halos(P)               <span class="c"># bsp_get_message()</span>
+<span class="c"># ---- superpaso 2 ----</span>
+emision(P, E)               <span class="c"># omp parallel for</span>
+bsp_send(p±1, filas borde de E)
+bsp_sync()
+leer_halos(E)
+actualizacion(P, E, Pn)     <span class="c"># omp parallel for</span>
+P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
+      <p>Hacen falta dos barreras: la emisión necesita los vecinos de P ya actualizados por la microescala, y la actualización necesita lo que emiten los vecinos (E). Las estadísticas del año viajan junto con los mensajes del superpaso siguiente.</p>
     </div>
   </div>
+</section>
+
+<!-- 11b. Costo BSP -->
+<section class="slide">
+  <h2>Costo de cada superpaso: w + h·G + L</h2>
+  <div class="cols">
+    <div class="card"><h3>w: cómputo</h3>Lo que tarda el procesador <b>más cargado</b>: w = máx<sub>p</sub> w<sub>p</sub>. En la microescala, w<sub>p</sub> ∝ (celdas infestadas del procesador) × M × N. Si la plaga se concentra en un procesador, w lo fija él.</div>
+    <div class="card"><h3>h: comunicación</h3>Cada procesador envía y recibe una fila de C celdas a cada vecino: <b>h = 2C</b> por superpaso. No crece con el número de procesadores p.</div>
+    <div class="card"><h3>L: sincronización</h3>Costo fijo de cada <code>bsp_sync()</code>. Con dos superpasos por año, se paga <b>2L</b> al año.</div>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h3>Diseño A: halo de 1 fila</h3>
+      <div class="eq">T<sub>año</sub> = w<sub>micro</sub> + w<sub>disp</sub> + 2·(2C·G + L)</div>
+      Simple: dos superpasos y dos barreras por año.
+    </div>
+    <div class="card">
+      <h3>Diseño B: halo de 2 filas</h3>
+      <div class="eq">T<sub>año</sub> = w′ + 4C·G + L</div>
+      Un solo superpaso por año. Cada procesador recalcula 2 filas extra (w′ &gt; w<sub>micro</sub> + w<sub>disp</sub>), pero se ahorra una barrera.
+    </div>
+  </div>
+  <p style="margin:0;color:var(--soft)">Con p más grande, w baja como (R·C)/p pero h·G y L se mantienen, así que la comunicación pesa cada vez más. G y L se miden en Xi con un programa de prueba, y con eso se decide entre A y B.</p>
 </section>
 
 <!-- 12. Desbalance y experimentos -->
@@ -286,26 +314,28 @@ for t in range(años):
   <h2>El riesgo: desbalance de carga</h2>
   <div class="split">
     <div>
-      <p>Las celdas vacías no pueden crecer, así que la microescala se las salta. Si la plaga está concentrada, <b>el proceso que tiene el foco trabaja mucho más</b> y los otros esperan en el intercambio de halos.</p>
+      <p>Las celdas vacías no pueden crecer, así que la microescala se las salta. Si la plaga está concentrada, <b>el procesador que tiene el foco trabaja mucho más</b>. En BSP el superpaso dura lo que el más lento (w = máx), y los demás esperan en <code>bsp_sync()</code>.</p>
       <h3>Experimentos planificados</h3>
       <ul>
-        <li>Escalamiento fuerte con 1, 2, 4, 8 y 16 núcleos: sólo hilos, sólo MPI e híbrido.</li>
+        <li>Escalamiento fuerte con 1, 2, 4, 8 y 16 núcleos: sólo OpenMP, sólo BSP e híbrido.</li>
+        <li>Medir G y L en el clúster Xi y comparar los diseños A y B.</li>
         <li>Bosque ocupado entero (carga pareja) contra un foco central (carga concentrada).</li>
-        <li>Medir el tiempo de cálculo y el de comunicación de cada proceso.</li>
+        <li>Medir w, h y el tiempo de espera en la barrera de cada procesador.</li>
         <li>Probar un reparto cíclico de filas en vez de bloques.</li>
       </ul>
     </div>
-    <div class="fig"><canvas id="cv-desb"></canvas><div class="cap">Ilustración: con bloques, sólo el proceso P1 tiene celdas infestadas.</div></div>
+    <div class="fig"><canvas id="cv-desb"></canvas><div class="cap">Ilustración: con bloques, sólo el procesador P1 tiene celdas infestadas.</div></div>
   </div>
 </section>
 
 <!-- 13. Decisiones -->
 <section class="slide">
   <h2>Qué cambiamos respecto del paper, y por qué</h2>
-  <div class="cols">
+  <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(12em,1fr))">
     <div class="card"><h3>Vecindad local</h3>El paper promedia sobre "vecindades de interacción": grupos de celdas infestadas que pueden cruzar todo el mapa. Usamos la vecindad de 7 celdas para que cada celda dependa sólo de sus vecinas y se pueda paralelizar con halos.</div>
     <div class="card"><h3>Supervivencia</h3>En el paper, una celda que falla el sorteo queda en 0 aunque ya estuviera infestada. Lo aplicamos sólo a colonizaciones nuevas.</div>
     <div class="card"><h3>Sin inclusión ni estacionalidad</h3>Por ahora todas las celdas participan en la dispersión, y la natalidad no varía en el año. Ambas quedan como extensiones.</div>
+    <div class="card"><h3>Lenguaje, por confirmar</h3>OpenMP literal implica C con <code>#pragma omp</code> y una biblioteca BSP (tipo BSPlib). En Python sería Numba <code>prange</code> y primitivas BSP propias. Lo definimos con el profesor.</div>
     <div class="card"><h3>A validar</h3>Comparar la velocidad de expansión con la del paper, y calibrar con la imagen aérea de ScienceBase.</div>
   </div>
 </section>
@@ -318,8 +348,9 @@ for t in range(años):
     <li>Código de los autores: <a href="https://github.com/Irene-liu-724/MPB-Infestation">github.com/Irene-liu-724/MPB-Infestation</a></li>
     <li>Bone, C. et al. (2006). A fuzzy-constrained cellular automata model of forest insect infestations. <i>Ecological Modelling</i>, 192: 107–125.</li>
     <li>Carroll, A. et al. (2017). MPBSpread: autómata celular para evaluar el control del escarabajo en Alberta.</li>
+    <li>Valiant, L. G. (1990). A bridging model for parallel computation. <i>Communications of the ACM</i>, 33(8): 103–111. (Modelo BSP)</li>
     <li>Fachada, N. et al. (2017). Parallelization strategies for spatial agent-based models. <i>Int. J. Parallel Programming</i>, 45: 449–481.</li>
-    <li>Material del curso: OpenMP y Numba, MPI y Dask, modelos BSP, clúster Xi.</li>
+    <li>Material del curso: Modelos BSP y Map-Reduce, Funciones BSP-SQL, OpenMP y Numba, clúster Xi.</li>
   </ul>
   <p class="lead">Repositorio del proyecto: <a href="https://github.com/OrejiNet/mountain-pine-beetle-cellular-automata-hpc">github.com/OrejiNet/mountain-pine-beetle-cellular-automata-hpc</a></p>
 </section>
@@ -327,7 +358,7 @@ for t in range(años):
 </main>
 <nav aria-label="Navegación de diapositivas">
   <button id="prev" aria-label="Anterior">←</button>
-  <span id="num">1 / 15</span>
+  <span id="num">1 / 16</span>
   <button id="next" aria-label="Siguiente">→</button>
   <div class="bar"><i id="bar"></i></div>
   <button id="full">Pantalla completa</button>
@@ -636,14 +667,13 @@ document.getElementById('tb-params').innerHTML = [
   requestAnimationFrame(tick);
 }
 
-/* ---------- 10. híbrida: procesos, hilos y halos ---------- */
+/* ---------- 10. híbrida: procesadores BSP, hebras OpenMP y halos ---------- */
 const FASES = [
-  ['Microescala','cálculo local, hilos en paralelo','#ffc48a'],
-  ['Halos de P','Sendrecv con el vecino de arriba y de abajo','#7ac8ff'],
-  ['Emisión','cálculo local, hilos en paralelo','#ffc48a'],
-  ['Halos de E','Sendrecv con el vecino de arriba y de abajo','#7ac8ff'],
-  ['Actualización','cálculo local + doble buffer','#ffc48a'],
-  ['Allreduce','estadísticas globales y barrera del superpaso','#c99bff']
+  ['Superpaso 1: cómputo','microescala con hebras OpenMP en cada procesador','#ffc48a'],
+  ['Superpaso 1: bsp_send + bsp_sync','filas borde de P a los vecinos; barrera','#7ac8ff'],
+  ['Superpaso 2: cómputo','emisión con hebras OpenMP','#ffc48a'],
+  ['Superpaso 2: bsp_send + bsp_sync','filas borde de E a los vecinos; barrera','#7ac8ff'],
+  ['Cierre del año','actualización con OpenMP + doble buffer','#c99bff']
 ];
 let fase = 0;
 setInterval(() => { if (!reduce) fase = (fase+1) % FASES.length; }, 1400);
@@ -653,25 +683,24 @@ setInterval(() => { if (!reduce) fase = (fase+1) % FASES.length; }, 1400);
   const cols = ['#ff7a6b','#ffc48a','#9fd18b','#7ac8ff'];
   let f0 = -1, pulse = 0;
   function draw(){ const {ctx,W,H}=st; if(!W) return; ctx.clearRect(0,0,W,H);
-    const L = layout(R,C,W-70,H-40,12), comm = fase===1||fase===3, calc = fase===0||fase===2||fase===4;
+    const L = layout(R,C,W-80,H-40,12), comm = fase===1||fase===3, calc = fase===0||fase===2||fase===4;
     for (let i=0;i<R;i++){ const rk=Math.floor(i/(R/NP)), loc=i%(R/NP), th=Math.floor(loc/(R/NP/TH));
       const borde = loc===0 || loc===R/NP-1;
       for (let j=0;j<C;j++){ const [x,y]=center(L,i,j);
         hexPath(ctx,x,y,L.s*0.92);
         ctx.fillStyle = cols[rk]; ctx.globalAlpha = calc ? 0.25 + 0.5*((th+Math.floor(pulse))%TH===0 ? 1 : 0.35) : 0.3;
         if (comm && borde) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.55 + 0.4*Math.sin(pulse*3); }
-        if (fase===5) ctx.globalAlpha = 0.45;
-        ctx.fill(); ctx.globalAlpha=1; } }
+                ctx.fill(); ctx.globalAlpha=1; } }
     ctx.font='600 14px "Nunito Sans",sans-serif'; ctx.textBaseline='middle';
     for (let r=0;r<NP;r++){ const [,y0]=center(L,r*R/NP,0), [,y1]=center(L,(r+1)*R/NP-1,0), xr=center(L,0,C-1)[0]+L.s*1.4;
       ctx.fillStyle=cols[r]; ctx.fillRect(xr, y0-L.s*0.8, 5, y1-y0+L.s*1.6);
-      ctx.fillText('P'+r, xr+12, (y0+y1)/2-9); ctx.fillStyle='#cdbcd9'; ctx.fillText(TH+' hilos', xr+12, (y0+y1)/2+10);
+      ctx.fillText('P'+r, xr+12, (y0+y1)/2-9); ctx.fillStyle='#cdbcd9'; ctx.fillText(TH+' hebras', xr+12, (y0+y1)/2+10);
       if (comm && r<NP-1){ ctx.strokeStyle='#ffffff'; ctx.lineWidth=2; const xa=center(L,0,C-1)[0]+L.s*0.2, ya=y1+L.s*0.9;
         ctx.beginPath(); ctx.moveTo(xa-6,ya-10); ctx.lineTo(xa-6,ya+10); ctx.moveTo(xa+6,ya+10); ctx.lineTo(xa+6,ya-10); ctx.stroke(); } }
   }
   function tick(){ requestAnimationFrame(tick); if (!isOn(cv)) return;
     pulse += reduce ? 0 : 0.04;
-    if (f0!==fase){ f0=fase; cap.textContent = 'Fase: ' + FASES[fase][0].toLowerCase() + ' — ' + FASES[fase][1]; }
+    if (f0!==fase){ f0=fase; cap.textContent = FASES[fase][0] + ' — ' + FASES[fase][1]; }
     draw(); }
   requestAnimationFrame(tick);
 }

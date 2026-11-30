@@ -25,8 +25,8 @@ def test_paralelo_igual_secuencial():
 
 
 @pendiente
-def test_mpi_igual_secuencial():
-    """mpiexec -n 2 y -n 3 dan lo mismo que la versión secuencial."""
+def test_bsp_igual_secuencial():
+    """Con 2 y 3 procesadores BSP (diseños A y B) se obtiene lo mismo que en secuencial."""
 
 
 @pendiente
@@ -46,4 +46,4 @@ def test_equilibrio_logistico():
 
 @pendiente
 def test_reparto_filas_cubre_todo():
-    """El reparto MPI cubre todas las filas sin huecos ni solapes."""
+    """El reparto de filas entre procesadores BSP cubre todo sin huecos ni solapes."""

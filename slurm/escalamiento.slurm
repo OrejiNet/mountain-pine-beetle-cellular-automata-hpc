@@ -18,5 +18,5 @@ source .venv/bin/activate
 
 TAM="--rows 800 --cols 800 --steps 10 --inicial uniforme"
 
-python scripts/benchmark.py --modo hilos --max "$SLURM_NTASKS" $TAM
-python scripts/benchmark.py --modo mpi   --max "$SLURM_NTASKS" $TAM
+python scripts/benchmark.py --modo hebras --max "$SLURM_NTASKS" $TAM
+python scripts/benchmark.py --modo bsp    --max "$SLURM_NTASKS" $TAM
