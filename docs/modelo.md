@@ -28,7 +28,7 @@ $$p_S = \varphi + \rho \arctan(\pi)$$
 
 ### Fronteras
 
-Absorbentes: fuera del mapa hay celdas auxiliares que reciben dispersión pero no dispersan.
+Absorbentes: los escarabajos que salen del mapa se pierden. Fuera del mapa hay celdas auxiliares con densidad 0 que reciben a los que cruzan el borde, pero nunca los envían de vuelta (no emiten). En el código son la fila y columna de relleno de los arreglos.
 
 ## Parámetros (Tabla 2 del paper)
 
