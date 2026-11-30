@@ -2,7 +2,7 @@
 
 # Mountain Pine Beetle Cellular Automata HPC 🪲🌲
 
-Proyecto del curso de Computación Paralela (USACH). Simulación de la expansión del **escarabajo del pino de montaña** (*Dendroctonus ponderosae*) con un autómata celular estocástico multiescala, paralelizado con **Numba** (memoria compartida, como OpenMP) y **MPI** (memoria distribuida, con halos y modelo BSP).
+Proyecto del curso de Computación Paralela (USACH). Simulación de la expansión del **escarabajo del pino de montaña** (*Dendroctonus ponderosae*) con un autómata celular estocástico multiescala, con una paralelización híbrida **BSP + OpenMP**: superpasos BSP entre procesadores (memoria distribuida, con halos) y hebras OpenMP dentro de cada uno (memoria compartida).
 
 Modelo base: [Liu & Estep (2025), *Royal Society Open Science*](https://doi.org/10.1098/rsos.241934) ([PDF en el repo](docs/papers/Liu_Estep_2025_RSOS.pdf), licencia CC BY 4.0).
 
@@ -29,18 +29,18 @@ src/escarabajos/
   hexgrid.py      vecindad en grilla hexagonal
   rng.py          números aleatorios reproducibles en paralelo
   reglas.py       microescala, emisión y actualización
-  simulacion.py   bucle en un proceso (NumPy, Numba, Numba paralelo)
-  mpi_sim.py      bucle distribuido: reparto por filas + halos
+  simulacion.py   bucle en un procesador (NumPy, Numba, Numba paralelo)
+  bsp_sim.py      bucle BSP: primitivas, reparto por filas, halos, diseños A y B
   inicial.py      condiciones iniciales
   viz.py          gráficos, GIF y curvas de escalamiento
-scripts/          simular.py, simular_mpi.py, benchmark.py
+scripts/          simular.py, simular_bsp.py, benchmark.py
 tests/            tests planificados (marcados como skip)
 slurm/            script para el clúster Xi
 datos/            mapas de entrada (.npy)
 resultados/       salidas (no se versionan)
 docs/             modelo, paralelización, referencias
   papers/         paper base en PDF
-  presentacion/   presentación HTML (reglas, demo en vivo, MPI + Numba)
+  presentacion/   presentación HTML (reglas, demo en vivo, BSP + OpenMP)
 ```
 
 ## Instalación
@@ -51,15 +51,15 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-MPI requiere OpenMPI o MPICH instalado. El clúster Xi trae OpenMPI 4.0.4.
+**Lenguaje por confirmar con el profesor:** C con OpenMP y una biblioteca BSP, o Python con Numba (`prange` como OpenMP) y primitivas BSP sobre mpi4py. El esqueleto está en Python. El clúster Xi trae OpenMPI 4.0.4 y GCC 11.3.
 
 ## Uso previsto
 
 ```bash
 python scripts/simular.py --rows 50 --cols 50 --steps 60 --gif
 NUMBA_NUM_THREADS=4 python scripts/simular.py --backend numba-par --rows 400 --cols 400
-mpiexec -n 4 python scripts/simular_mpi.py --rows 400 --cols 400
-python scripts/benchmark.py --modo mpi --max 8
+mpiexec -n 4 python scripts/simular_bsp.py --rows 400 --cols 400 --diseno A
+python scripts/benchmark.py --modo bsp --max 8
 pytest -q
 ```
 
@@ -73,14 +73,17 @@ pytest -q
 - [ ] Resolver las decisiones pendientes de `docs/modelo.md`
 
 **Paralelización**
-- [ ] Numba secuencial y paralelo (`prange`)
-- [ ] MPI: reparto de filas, intercambio de halos, BSP
-- [ ] Versión híbrida MPI + hilos
+- [ ] Confirmar lenguaje con el profesor (C + OpenMP + BSPlib, o Python + Numba)
+- [ ] OpenMP: cómputo local con hebras (`omp parallel for` / `prange`)
+- [ ] BSP: primitivas, reparto de filas, halos y superpasos (diseño A)
+- [ ] Diseño B: halo de 2 filas, 1 superpaso por año
+- [ ] Versión híbrida BSP + OpenMP
 - [ ] (Opcional) Dask
 
 **Experimentos**
-- [ ] Tests de consistencia: paralelo y MPI iguales al secuencial
-- [ ] Escalamiento fuerte en el clúster Xi
+- [ ] Tests de consistencia: OpenMP y BSP iguales al secuencial
+- [ ] Medir G y L en el clúster Xi
+- [ ] Escalamiento fuerte en el clúster Xi y comparación de los diseños A y B
 - [ ] Análisis de desbalance de carga
 - [ ] Calibración con la imagen aérea real (ScienceBase)
 

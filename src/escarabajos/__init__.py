@@ -8,8 +8,8 @@ Módulos:
     hexgrid     vecindad en grilla hexagonal
     rng         números aleatorios reproducibles en paralelo
     reglas      reglas de transición (microescala, emisión, actualización)
-    simulacion  bucle en un proceso (secuencial y Numba paralelo)
-    mpi_sim     bucle distribuido con MPI y halos
+    simulacion  bucle en un procesador (secuencial y Numba/OpenMP)
+    bsp_sim     bucle BSP: superpasos, halos y primitivas bsp_*
     inicial     condiciones iniciales
     viz         gráficos y animaciones
 """

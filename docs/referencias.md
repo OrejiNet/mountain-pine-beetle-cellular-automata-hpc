@@ -17,5 +17,6 @@
 
 ## Paralelización
 
-- Material del curso: `openmp-numba.pdf`, `mpi-dask.pdf`, `Modelos BSP y Map-Reduce.pdf`, `Xi Cluster.pdf`.
+- **Valiant, L. G. (1990).** A bridging model for parallel computation. *Communications of the ACM*, 33(8): 103–111. (Modelo BSP)
+- Material del curso: `Modelos BSP y Map-Reduce.pdf`, `Funciones BSP-SQL.pdf`, `openmp-numba.pdf`, `Xi Cluster.pdf`.
 - **Fachada, N. et al. (2017).** Parallelization strategies for spatial agent-based models. *International Journal of Parallel Programming*, 45(3): 449–481. <https://doi.org/10.1007/s10766-015-0399-9>

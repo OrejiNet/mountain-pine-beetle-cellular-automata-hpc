@@ -7,12 +7,12 @@ Orden dentro de un paso (Liu & Estep 2025):
 
 Recomendaciones para paralelizar (ver docs/paralelizacion.md):
     - Arreglos con 1 celda de relleno por borde: P.shape == (filas + 2, cols + 2).
-      El relleno hace de frontera absorbente y, en MPI, de halo.
+      El relleno hace de frontera absorbente y, entre procesadores BSP, de halo.
     - Doble buffer: leer de P(t), escribir en P(t+1).
     - Escribir la dispersión como "gather" (cada celda suma lo que le llega)
       para evitar condiciones de carrera.
-    - Escribir cada función de modo que se pueda compilar con njit y con
-      njit(parallel=True) usando prange en el bucle de filas.
+    - Paralelizar el bucle de filas con hebras: `#pragma omp parallel for` en C,
+      o njit(parallel=True) + prange en Python.
 """
 
 
@@ -24,7 +24,7 @@ def microescala(P, params, t, fila_inicio):
         P(n -> n-1) = d * n / N
     Nueva densidad = promedio de las réplicas / C.
 
-    `fila_inicio` es la fila global de la primera fila local (para MPI y el RNG).
+    `fila_inicio` es la fila global de la primera fila local (para BSP y el RNG).
 
     TODO
     """
