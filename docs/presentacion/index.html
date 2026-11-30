@@ -610,13 +610,19 @@ function paso(P, R, C, p, M) {
     h += `<polygon points="${hx(x,y,s*0.97)}" fill="${vals[k]>0?heat(vals[k]):'#2b2150'}" fill-opacity="${k?0.55+0.45*vals[k]:1}" stroke="${k?'#4a3a78':'#fff'}" stroke-width="${k?1:3}"/>`;
     h += `<text x="${x}" y="${y+6}" text-anchor="middle" font-family="Poppins, sans-serif" font-size="18" font-weight="700" fill="${vals[k]>0.15?'#2a0f1a':'#f6ece6'}">${vals[k].toFixed(1).replace('.',',')}</text>`; });
   const f = v => v.toFixed(2).replace('.',',');
-  h += `<g font-family="Nunito Sans, sans-serif" font-size="17" fill="#f6ece6">
-    <text x="330" y="120">π = <tspan font-weight="700" fill="#ffc48a">0,90</tspan></text>
-    <text x="330" y="160">media = 2,5 / 7 = <tspan font-weight="700" fill="#ffc48a">${f(m)}</tspan></text>
-    <text x="330" y="200">π &gt; media, así que emite:</text>
-    <text x="330" y="236">e = 0,8 · (0,90 − ${f(m)})</text>
-    <text x="330" y="276" font-size="22" font-family="Poppins, sans-serif" font-weight="700" fill="#ff7a6b">e = ${f(e)}</text>
-    <text x="330" y="318" fill="#cdbcd9" font-size="15">Ejemplo con números inventados</text></g>`;
+  const suma = vals.reduce((a,b)=>a+b,0), exceso = vals[0]-m;
+  const paso = (y, n, t) => `<circle cx="312" cy="${y-6}" r="12" fill="#ff7a6b"/><text x="312" y="${y-1}" text-anchor="middle" font-family="Poppins, sans-serif" font-weight="700" font-size="14" fill="#2a0f1a">${n}</text><text x="334" y="${y}" font-weight="700" fill="#ffc48a">${t}</text>`;
+  h += `<g font-family="Nunito Sans, sans-serif" font-size="16" fill="#f6ece6">
+    ${paso(52,1,'Promedio de la vecindad')}
+    <text x="334" y="78">suma de las 7 celdas = ${f(suma).replace(/,00$/,',0').replace(/0$/,'')}</text>
+    <text x="334" y="102">${f(suma).replace(/0$/,'')} / 7 = <tspan font-weight="700">${f(m)}</tspan></text>
+    ${paso(150,2,'Exceso de la celda')}
+    <text x="334" y="176">${f(vals[0])} − ${f(m)} = <tspan font-weight="700">${f(exceso)}</tspan></text>
+    ${paso(224,3,'Emigra el 80% (γ₁ = 0,8)')}
+    <text x="334" y="250">e = 0,8 × ${f(exceso)}</text>
+    <text x="334" y="284" font-size="22" font-family="Poppins, sans-serif" font-weight="700" fill="#ff7a6b">e = ${f(e)}</text>
+    <text x="334" y="310" fill="#cdbcd9" font-size="15">≈ ${Math.round(e*100)} escarabajos (con C = 100)</text>
+    <text x="40" y="356" fill="#cdbcd9" font-size="14">Borde blanco: la celda que emite. Números de ejemplo.</text></g>`;
   sv.innerHTML = h;
 }
 
