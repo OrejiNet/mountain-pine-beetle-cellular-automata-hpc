@@ -10,7 +10,7 @@ Modelo base: [Liu & Estep (2025), *Royal Society Open Science*](https://doi.org/
 
 ## Idea
 
-- Cada **celda** de una grilla hexagonal es un parche de bosque y guarda la **densidad de escarabajos** (entre 0 y 1).
+- Cada **celda** de una grilla hexagonal es un trozo de bosque (uno o muchos árboles) y guarda la **densidad de escarabajos** (entre 0 y 1).
 - Cada **año**:
   1. **Microescala:** la población nace y muere dentro de cada celda (proceso estocástico).
   2. **Emisión:** las celdas con más escarabajos que su vecindad dispersan una parte.
