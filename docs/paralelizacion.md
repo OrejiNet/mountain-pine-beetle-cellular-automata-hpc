@@ -116,5 +116,7 @@ Consecuencias:
 
 - El cómputo local se paraleliza con directivas OpenMP.
 - Las primitivas BSP (`bsp_send`, `bsp_sync`) vienen de la biblioteca.
-- El esqueleto actual en `src/escarabajos/` está en Python y hay que portarlo a C; queda como referencia del modelo.
+- El esqueleto está en C: cabeceras en `include/`, stubs en `src/`, ejecutables en `apps/` y un `Makefile` con los objetivos `make` (secuencial/OpenMP) y `make bsp` (BSPlib).
+- Halos con BSPlib, dos opciones: DRMA (`bsp_push_reg` + `bsp_put` directo al halo del vecino) o BSMP (`bsp_send` y, tras `bsp_sync`, `bsp_qsize`/`bsp_get_tag`/`bsp_move`), que es lo más parecido al pseudocódigo del curso.
+- Tiempos: `omp_get_wtime()` dentro de cada procesador y `bsp_time()` entre procesadores. Nunca `clock()`, que suma el tiempo de todas las hebras.
 - No hay clúster: todo corre en una máquina local, con GCC (OpenMP viene incluido) y BSPonMPI sobre OpenMPI.

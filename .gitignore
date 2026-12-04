@@ -1,3 +1,7 @@
+# Compilación
+build/
+*.o
+
 __pycache__/
 *.py[cod]
 .venv/
