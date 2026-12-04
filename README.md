@@ -6,7 +6,7 @@ Proyecto del curso de Computación Paralela (USACH). Simulación de la expansió
 
 Modelo base: [Liu & Estep (2025), *Royal Society Open Science*](https://doi.org/10.1098/rsos.241934) ([PDF en el repo](docs/papers/Liu_Estep_2025_RSOS.pdf), licencia CC BY 4.0).
 
-> **Estado:** esqueleto del proyecto. Las funciones tienen firma, documentación y `TODO`, pero aún no están implementadas.
+> **Estado:** esqueleto en C. Las funciones tienen firma, documentación y `TODO`, pero aún no están implementadas.
 
 ## Idea
 
@@ -24,65 +24,79 @@ Detalles: [`docs/modelo.md`](docs/modelo.md) y [`docs/paralelizacion.md`](docs/p
 ## Estructura
 
 ```
-src/escarabajos/
-  params.py       parámetros del modelo (Tabla 2 del paper)
-  hexgrid.py      vecindad en grilla hexagonal
-  rng.py          números aleatorios reproducibles en paralelo
-  reglas.py       microescala, emisión y actualización
-  simulacion.py   bucle en un procesador (NumPy, Numba, Numba paralelo)
-  bsp_sim.py      bucle BSP: primitivas, reparto por filas, halos, diseños A y B
-  inicial.py      condiciones iniciales
-  viz.py          gráficos, GIF y curvas de escalamiento
-scripts/          simular.py, simular_bsp.py, benchmark.py
-tests/            tests planificados (marcados como skip)
-datos/            mapas de entrada (.npy)
-resultados/       salidas (no se versionan)
-docs/             modelo, paralelización, referencias
-  papers/         paper base en PDF
-  presentacion/   presentación HTML (reglas, demo en vivo, BSP + OpenMP)
+include/            cabeceras: firmas y documentación de cada parte
+  params.h          parámetros del modelo (Tabla 2 del paper)
+  grilla.h          grilla con relleno (frontera absorbente y halos)
+  hexgrid.h         vecindad hexagonal
+  rng.h             números aleatorios por contador (reproducibles en paralelo)
+  reglas.h          reglas 1, 2 y 3 (con OpenMP)
+  simulacion.h      bucle en un procesador (secuencial u OpenMP)
+  bsp_sim.h         bucle BSP: reparto por filas, halos, diseños A y B
+  inicial.h         condiciones iniciales
+  io.h              salida en CSV y JSON
+  pendiente.h       macro PENDIENTE() para lo que falta implementar
+src/                implementación de cada cabecera (hoy: stubs con TODO)
+apps/
+  simular.c         ejecutable secuencial / OpenMP
+  simular_bsp.c     ejecutable BSP + OpenMP (BSPlib)
+tests/test_modelo.c tests planificados (aparecen como SKIP)
+scripts/            Python sólo de apoyo: benchmark.py (lanza mediciones), graficar.py
+datos/              mapas de entrada (.csv)
+resultados/         salidas (no se versionan)
+docs/               modelo, paralelización, referencias, imágenes
+  papers/           paper base en PDF
+  presentacion/     presentación HTML (reglas, demo en vivo, BSP + OpenMP)
+Makefile
 ```
 
 ## Instalación
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
+**Lenguaje: C** (confirmado con el profesor): OpenMP literal (`#pragma omp parallel for`) más BSPlib.
 
-**Lenguaje: C** (confirmado con el profesor). OpenMP literal (`#pragma omp parallel for`) más una biblioteca BSP tipo BSPlib.
+**Todo se ejecuta localmente**, en una sola máquina multinúcleo: no hay clúster. Se necesita:
 
-**Todo se ejecuta localmente**, en una sola máquina multinúcleo: no hay clúster. GCC con OpenMP para las hebras y BSPonMPI sobre OpenMPI para los procesadores BSP, que conviven en la misma máquina.
+- **GCC** (trae OpenMP: `-fopenmp`).
+- **OpenMPI** (o MPICH): `sudo apt install build-essential openmpi-bin libopenmpi-dev`.
+- **BSPonMPI**, una implementación de BSPlib sobre MPI. Se compila desde su código fuente; después hay que ajustar `BSP_INC` y `BSP_LIB` en el `Makefile` a donde quedó instalada.
+- En Windows, lo más simple es usar **WSL** (Ubuntu) y hacer todo ahí.
+- Para los scripts de apoyo: `pip install -r requirements.txt` (numpy y matplotlib).
 
-> El esqueleto de `src/` todavía está en Python: queda portarlo a C. Mientras tanto sirve como referencia ejecutable del modelo.
-
-## Uso previsto
+## Uso
 
 ```bash
-python scripts/simular.py --rows 50 --cols 50 --steps 60 --gif
-NUMBA_NUM_THREADS=4 python scripts/simular.py --backend numba-par --rows 400 --cols 400
-mpiexec -n 4 python scripts/simular_bsp.py --rows 400 --cols 400 --diseno A
+make                 # simulador secuencial/OpenMP y tests
+make test            # hoy: todos los tests aparecen como SKIP
+make bsp             # simulador BSP + OpenMP (requiere BSPonMPI)
+
+./build/simular --help
+OMP_NUM_THREADS=4 ./build/simular --filas 800 --cols 800 --inicial uniforme
+mpirun -np 4 ./build/simular_bsp --filas 800 --cols 800 --diseno A
+OMP_NUM_THREADS=2 mpirun -np 4 ./build/simular_bsp --diseno B     # híbrido: 4 × 2 = 8 núcleos
+
 python scripts/benchmark.py --modo bsp --max 8
-pytest -q
+python scripts/graficar.py series resultados/series.csv
 ```
+
+> **Estado:** esqueleto. Compila sin advertencias, pero cada función termina en `PENDIENTE("...")`, que avisa qué falta implementar y dónde. Al implementar una función, borren su `PENDIENTE` y activen su test en `tests/test_modelo.c`.
 
 ## Plan de trabajo
 
-**Modelo**
-- [ ] `hexgrid`: vecinos y coordenadas
+**Modelo (en C)**
+- [ ] `params` y `grilla`: validación, reserva de memoria, acceso a celdas
+- [ ] `hexgrid`: vecinos y suma de la vecindad
 - [ ] `rng`: RNG por contador
-- [ ] `reglas`: microescala, emisión, actualización
-- [ ] `simulacion`: versión NumPy de referencia
+- [ ] `reglas`: regla 1 (microescala), regla 2 (emisión), regla 3 (actualización)
+- [ ] `simulacion`: versión secuencial de referencia
+- [ ] `inicial` e `io`: condiciones iniciales y salida CSV/JSON
 - [ ] Resolver las decisiones pendientes de `docs/modelo.md`
 
 **Paralelización**
 - [x] Lenguaje confirmado con el profesor: C + OpenMP + BSPlib
-- [ ] Portar el esqueleto de Python a C
+- [x] Esqueleto en C (cabeceras, stubs, Makefile, tests planificados)
 - [ ] OpenMP: cómputo local con hebras (`#pragma omp parallel for`)
 - [ ] BSP: primitivas, reparto de filas, halos y superpasos (diseño A)
 - [ ] Diseño B: halo de 2 filas, 1 superpaso por año
 - [ ] Versión híbrida BSP + OpenMP
-- [ ] (Opcional) Dask
 
 **Experimentos**
 - [ ] Tests de consistencia: OpenMP y BSP iguales al secuencial
@@ -92,7 +106,7 @@ pytest -q
 - [ ] Calibración con la imagen aérea real (ScienceBase)
 
 **Entrega**
-- [ ] Visualizaciones (PNG, GIF, curvas de speedup)
+- [ ] Visualizaciones con `scripts/graficar.py` (mapa, series, curvas de speedup)
 - [ ] Informe
 
 ## Equipo

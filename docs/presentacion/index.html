@@ -389,7 +389,7 @@ P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
     <div class="card"><h3>Vecindad local</h3>El paper promedia sobre "vecindades de interacción": grupos de celdas infestadas que pueden cruzar todo el mapa. Usamos la vecindad de 7 celdas para que cada celda dependa sólo de sus vecinas y se pueda paralelizar con halos.</div>
     <div class="card"><h3>Supervivencia</h3>En el paper, una celda que falla el sorteo queda en 0 aunque ya estuviera infestada. Lo aplicamos sólo a colonizaciones nuevas.</div>
     <div class="card"><h3>Sin inclusión ni estacionalidad</h3>Por ahora todas las celdas participan en la dispersión, y la natalidad no varía en el año. Ambas quedan como extensiones.</div>
-    <div class="card"><h3>Lenguaje: C</h3>Confirmado con el profesor: OpenMP literal con <code>#pragma omp</code> y una biblioteca BSP (tipo BSPlib). El esqueleto en Python queda como referencia del modelo.</div>
+    <div class="card"><h3>Lenguaje: C</h3>Confirmado con el profesor: OpenMP literal con <code>#pragma omp</code> y una biblioteca BSP (tipo BSPlib). El esqueleto ya está en C, con BSPonMPI sobre OpenMPI, y todo corre en una máquina local.</div>
     <div class="card"><h3>A validar</h3>Comparar la velocidad de expansión con la del paper, y calibrar con la imagen aérea de ScienceBase.</div>
   </div>
 </section>

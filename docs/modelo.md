@@ -54,4 +54,4 @@ Absorbentes: los escarabajos que salen del mapa se pierden. Fuera del mapa hay c
 
 ## Datos para calibrar
 
-Imagen aérea de una infestación real (ScienceBase): <https://www.sciencebase.gov/catalog/item/560312d0e4b03bc34f5449aa>. Guardarla procesada en `datos/` como `.npy`.
+Imagen aérea de una infestación real (ScienceBase): <https://www.sciencebase.gov/catalog/item/560312d0e4b03bc34f5449aa>. Guardarla procesada en `datos/` como `.csv` (una fila de la grilla por línea).
