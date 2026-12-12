@@ -1,0 +1,151 @@
+% Sección de resultados: las cifras vienen de resultados.tex (scripts/tablas_informe.py).
+
+\subsection{Corrección}
+
+Antes de medir verificamos que el paralelismo no cambia el resultado. Los tests (\texttt{make test},
+\texttt{make test-bsp}) comparan con \texttt{memcmp} la grilla final y las series de la versión secuencial
+contra OpenMP con 1, 4 y 8 hebras (\texttt{static} y \texttt{dynamic}, incluso con más hebras que filas) y contra
+BSP con 1, 2 y 3 procesos, diseños A y B, con y sin inclusión y en modo híbrido $2\times2$. Todas coinciden
+bit a bit. Para asegurarnos de que el test de BSP detecta errores, lo probamos con una mutación: enviando
+una fila de halo menos de lo necesario, el test falla con inclusión (como debe) y pasa sin ella (donde
+una fila basta). Durante el desarrollo, ese mismo test encontró un error real en el diseño B: el rango
+de filas en que se calculaba la inclusión dejaba sin calcular la fila más externa del halo.
+
+También verificamos el modelo: sólo con la microescala, una celda converge a $\pi \approx 0.80 = 1 - d/b$; sin
+pérdidas ni sorteos la dispersión conserva la masa; las densidades se mantienen en $[0,1]$; y la frecuencia de
+inclusión de una celda aislada coincide con $p_I$.
+
+\subsection{Escalamiento fuerte}
+
+La tabla~\ref{tab:escala} y la figura~\ref{fig:escala} muestran el escalamiento en el problema base
+($256\times256$, 10 años). La versión secuencial tarda \TSecuencial~s. Con 4 núcleos, OpenMP llega a un speedup
+de \SpOMPcuatro{} (eficiencia \EfOMPcuatro) y BSP con 4 procesos a \SpBSPcuatro{} (eficiencia \EfBSPcuatro).
+Las tres combinaciones híbridas con 4 núcleos ($4\times1$, $2\times2$, $1\times4$) quedan en el mismo rango
+(\SpHibCuatroxuno, \SpHibDosxdos{} y \SpHibUnoxcuatro). En esta máquina no hay diferencia apreciable entre
+repartir el trabajo con procesos o con hebras: el costo está dominado por la microescala, que es local, y la
+comunicación es pequeña (sección~\ref{sec:gl}).
+
+\begin{table}[H]
+  \centering
+  \caption{Escalamiento fuerte, grilla $256\times256$, 10 años, bosque ocupado entero (mediana de 5 corridas).
+    El speedup es respecto a la versión secuencial con 1 hebra. HT: más hebras que núcleos físicos (\emph{hyperthreading}).}
+  \label{tab:escala}
+  \TablaEscala
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{escala.pdf}
+  \caption{Speedup y eficiencia contra núcleos usados. La línea punteada vertical marca los 4 núcleos
+    físicos; las configuraciones híbridas usan los mismos 4 núcleos y se separan un poco en el eje
+    horizontal para que se vean.}
+  \label{fig:escala}
+\end{figure}
+
+\paragraph{Variación entre corridas.} En la máquina de prueba (WSL2 sobre un portátil) el tiempo de una misma corrida
+secuencial varía cerca de $\pm 10$\,\% según el momento: en esta campaña, las \BaseN{} mediciones de la base
+fueron de \BaseMin~s a \BaseMax~s. Para que los speedups de distintos experimentos sean comparables, todos se
+calculan contra la mediana de esas bases (\texttt{scripts/base\_comun.py}). Por la misma razón, diferencias
+menores al 10\,\% no son significativas: BSP con 1 proceso (\TBSPuno~s) aparece \BSPunoMasRapido\,\% más rápido que la
+versión secuencial aunque ejecuta exactamente el mismo código de máquina (lo comprobamos comparando los objetos
+compilados), y al alternar las dos corridas una tras otra la diferencia cambia de signo. Medido contra su propia
+corrida de 1 proceso, BSP con 4 procesos da un speedup de \SpBSPcuatroRel.
+
+La eficiencia baja con 4 núcleos aunque casi no hay comunicación. La causa más
+probable es la frecuencia del procesador: con un solo núcleo activo el \emph{turbo} lo lleva a su frecuencia
+máxima, y con los 4 activos la frecuencia baja por consumo y temperatura. Con 8 hebras (dos por núcleo
+físico) OpenMP todavía mejora a \SpOMPocho, porque la microescala deja huecos en la unidad de cómputo que la
+segunda hebra de cada núcleo aprovecha. Esa mejora no es escalamiento: son 4 núcleos, no 8.
+
+\subsection{Parámetros $G$ y $L$}
+\label{sec:gl}
+
+Medimos $G$ y $L$ con dos patrones de comunicación (tabla~\ref{tab:gl}, figura~\ref{fig:gl}). Con
+\texttt{bsp\_put} de una palabra a la vez, como el programa \emph{bspbench} de Bisseling~\cite{bisseling2020}, cada
+palabra cuesta $G \approx \GputCuatroNs$~ns con $p=4$, unos \GputCuatroFlops{} flops: es el costo fijo de cada
+mensaje en BSPonMPI, no el ancho de banda. Con \texttt{bsp\_send} de bloques grandes, que es lo que hacen los
+halos del simulador, $G$ baja a \GsendCuatroNs~ns por \emph{double} (\GsendCuatroFlops{} flops), y
+$L = \LsendCuatroUs$~\textmu s. En ese caso el ajuste lineal es pobre ($R^2$ bajo) porque $G\,h$ es pequeño
+frente a $L$ y al ruido: en una sola máquina, mandar datos es casi gratis.
+
+\begin{table}[H]
+  \centering
+  \caption{$G$ y $L$ medidos con BSPonMPI en la máquina local. $L = T(0)$ (superpaso vacío) y $G$ es la pendiente
+    de $T(h) - L$ por mínimos cuadrados. En flops, con la tasa de un DAXPY medida en el proceso 0.}
+  \label{tab:gl}
+  \TablaGL
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{gl.pdf}
+  \caption{Tiempo de un superpaso contra $h$ (doubles enviados por proceso) y el ajuste $T(h) = G\,h + L$.}
+  \label{fig:gl}
+\end{figure}
+
+Con estos valores, la comunicación de un año del problema base ($h \approx 6n = 1536$ doubles por proceso y
+dos barreras en el diseño A) cuesta del orden de \textbf{decenas de microsegundos}, frente a cientos de
+milisegundos de cómputo por año. Eso explica que BSP escale igual que OpenMP en esta máquina.
+
+\subsection{Diseño A contra diseño B}
+
+En los dos diseños cada proceso manda la misma cantidad de datos por año: $(4 + 2\,inc)\,n$ \emph{doubles}. La
+diferencia es que B ahorra una barrera ($L$) y a cambio recalcula las filas de halo. El modelo BSP predice
+entonces
+\begin{equation}
+  T_B - T_A \approx \text{años} \times \bigl(\text{filas extra} \times w_{\text{fila}} - L\bigr),
+\end{equation}
+con $w_{\text{fila}} \approx \WFilaMs$~ms (tiempo secuencial por fila y año). Un proceso interior recalcula
+$2(2+inc)$ filas por año; con $p=2$ los dos procesos están en el borde del mapa y recalculan la mitad.
+
+\begin{table}[H]
+  \centering
+  \caption{Diseño A contra diseño B (1 hebra por proceso). La predicción usa $w_{\text{fila}}$ y el $L$ medido.}
+  \label{tab:ab}
+  \TablaAB
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{ab.pdf}
+  \caption{Tiempo total de los diseños A y B con 2 y 4 procesos, con y sin inclusión estocástica.}
+  \label{fig:ab}
+\end{figure}
+
+Con inclusión y $p=4$, B es \ABdifMedida~s más lento que A (\ABporcentaje\,\%), y el modelo predice
+\ABdifPredicha~s. Como $L$ medido es del orden de 10~\textmu s y recalcular una fila cuesta del orden de
+milisegundos, \textbf{el diseño A es el mejor en esta máquina}. B sólo convendría si $L$ fuera comparable con
+el costo de recalcular el halo: por ejemplo, en un clúster con una red lenta y un problema con menos trabajo
+por celda. Con $p = 2$ las diferencias son del tamaño del ruido de medición.
+
+\subsection{Desbalance de carga}
+
+Con la condición inicial \emph{mancha} (un disco central de radio $R/6$ con densidades en $[0.2,0.8]$), sólo
+las filas del centro tienen trabajo: las celdas vacías se saltan la microescala. La tabla~\ref{tab:desbalance}
+y la figura~\ref{fig:desbalance} lo muestran.
+
+\begin{table}[H]
+  \centering
+  \caption{Desbalance de carga: BSP con 4 procesos (diseño A) con carga pareja y con la mancha, y OpenMP con 4
+    hebras sobre la mancha con \texttt{schedule(static)} y \texttt{schedule(dynamic)}.}
+  \label{tab:desbalance}
+  \small\TablaDesbalance
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{desbalance.pdf}
+  \caption{Izquierda: cómputo $w$ del proceso más y menos cargado y la mayor espera en \texttt{bsp\_sync}. Derecha:
+    OpenMP con 4 hebras sobre la mancha.}
+  \label{fig:desbalance}
+\end{figure}
+
+Con carga pareja los 4 procesos computan lo mismo, pero no a la misma velocidad: los núcleos no
+corren a la misma frecuencia, y el más rápido espera \DesUnifEspera~s en total en las barreras. Con la mancha, el proceso más cargado computa \DesManchaRazon{} veces lo del menos
+cargado, y éste pasa \DesManchaEspera~s esperando en \texttt{bsp\_sync}: el superpaso dura lo que el más lento
+($w = \max_p w_p$), tal como dice el modelo BSP. El reparto por bloques no puede corregir esto sin mover
+filas entre procesos (reparto dinámico o por peso), lo que dejamos como trabajo futuro.
+
+Dentro de un proceso sí hay una solución simple: con \texttt{schedule(dynamic)} las hebras toman filas a medida
+que terminan, y el tiempo con 4 hebras baja de \DesStatic~s a \DesDynamic~s (\DesMejora\,\% menos). El costo de \texttt{dynamic} es repartir
+fila por fila en tiempo de ejecución, que es despreciable frente a los milisegundos de microescala de cada fila.

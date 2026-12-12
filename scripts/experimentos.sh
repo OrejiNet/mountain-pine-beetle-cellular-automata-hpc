@@ -10,6 +10,7 @@ OUT=resultados/benchmark
 mkdir -p "$OUT"
 
 make -s && make -s bsp
+rm -f "$OUT/bases.csv"      # las bases secuenciales de esta corrida (ver base_comun.py)
 
 {
     date
@@ -28,4 +29,5 @@ for p in 2 4; do                               # 4. G y L
 done
 $B --modo ab --procs 2,4                       # 5. diseño A contra B, con y sin inclusión
 $B --modo desbalance --procs 4 --max 4         # 6. desbalance: uniforme vs mancha; static vs dynamic
+$PY scripts/base_comun.py --bench "$OUT"    # speedups contra una base común
 echo "listo: $OUT"

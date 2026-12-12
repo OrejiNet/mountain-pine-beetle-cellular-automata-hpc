@@ -112,6 +112,15 @@ class Banco:
         clave = (inicial, schedule, inclusion)
         if clave not in self.base_cache:
             self.base_cache[clave], _ = self.medir(1, 1, "S", inicial, schedule, inclusion)
+            # Cada base queda registrada: scripts/base_comun.py usa la mediana de todas.
+            ruta = os.path.join(self.args.salida, "bases.csv")
+            nuevo = not os.path.exists(ruta)
+            os.makedirs(self.args.salida, exist_ok=True)
+            with open(ruta, "a", newline="") as f:
+                w = csv.writer(f)
+                if nuevo:
+                    w.writerow(["modo", "inicial", "schedule", "inclusion", "tiempo_s"])
+                w.writerow([self.args.modo, inicial, schedule, int(inclusion), f"{self.base_cache[clave]:.6f}"])
         return self.base_cache[clave]
 
     def fila(self, modo, procesadores, hebras, diseno, inicial="uniforme", schedule="static",
