@@ -90,13 +90,10 @@ done
 cd informe && latexmk -pdf informe.tex
 ```
 
-Calibración (problema inverso estocástico, ~15 min con 4 hebras):
+Calibración (problema inverso estocástico; datos, pilotos, corrida principal, escalamiento; ~35 min):
 
 ```bash
-.venv/bin/python scripts/datos_fig26.py                       # datos/fig26_observado.csv desde el PDF del paper
-OMP_NUM_THREADS=4 ./build/calibrar --muestras 1000 --replicas 50 --anios 70 --foco 15,7 \
-    --semilla 20261212 --salida resultados/calibracion/simulaciones.csv
-.venv/bin/python scripts/calibracion.py                       # posterior.json y figura calibracion
+bash scripts/calibracion.sh
 ```
 
 Cada corrida escribe `final.csv`, `series.csv` y `resumen.json` en `--salida` (por defecto `resultados/`).
