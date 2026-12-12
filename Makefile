@@ -49,7 +49,10 @@ OBJS_BSP = $(COMUN:%=$(BUILD)/bsp_%.o) $(BUILD)/bsp_bsp_sim.o
 $(BUILD)/bsp_%.o: src/%.c include/*.h | $(BUILD)
 	$(MPICC) $(CPPFLAGS) $(BSP_INC) $(CFLAGS) -c $< -o $@
 
-bsp: $(BUILD)/simular_bsp
+bsp: $(BUILD)/simular_bsp $(BUILD)/medir_gl
+
+$(BUILD)/medir_gl: $(BUILD)/bsp_app_medir_gl.o
+	$(MPICXX) $(CFLAGS) $^ -o $@ $(BSP_LIB) $(LDLIBS)
 
 hola-bsp: | $(BUILD)
 	$(MPICC) $(BSP_INC) $(CFLAGS) -c tests/hola_bsp.c -o $(BUILD)/hola_bsp.o
