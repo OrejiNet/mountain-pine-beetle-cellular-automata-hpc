@@ -12,6 +12,7 @@
 #include "grilla.h"
 #include "hexgrid.h"
 #include "rng.h"
+#include "reglas.h"
 
 #define CHECK(cond)                                                             \
     do {                                                                        \
@@ -137,6 +138,39 @@ static int t_rng_reproducible(void)
     return 1;
 }
 
+/* ------------------------------------------------------------ microescala */
+
+static int t_grilla_vacia(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 10; p.cols = 10;
+    Grilla g;
+    CHECK(grilla_crear(&g, 10, 10, 1) == 0);
+    for (int a = 0; a < 5; a++)
+        microescala(&g, &p, a, 0, g.halo, g.halo + g.filas);
+    size_t total = (size_t)(g.filas + 2 * g.halo) * g.ancho;
+    for (size_t k = 0; k < total; k++)
+        CHECK(g.v[k] == 0.0);
+    grilla_liberar(&g);
+    return 1;
+}
+
+static int t_equilibrio_logistico(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 1; p.cols = 1;
+    Grilla g;
+    CHECK(grilla_crear(&g, 1, 1, 1) == 0);
+    g.v[IDX(&g, 1, 1)] = 0.1;
+    for (int a = 0; a < 30; a++)
+        microescala(&g, &p, a, 0, 1, 2);
+    double pi = g.v[IDX(&g, 1, 1)];
+    fprintf(stderr, "    pi tras 30 años = %.4f (esperado ~ 1 - d/b = 0.8)\n", pi);
+    CHECK(pi >= 0.75 && pi <= 0.85);
+    grilla_liberar(&g);
+    return 1;
+}
+
 static const Test TESTS[] = {
     {"params_por_defecto_validos", "los valores de la Tabla 2 pasan la validación", t_params_por_defecto_validos},
     {"params_invalidos",        "phi+rho > 1, gamma fuera de [0,1] y N chico se rechazan", t_params_invalidos},
@@ -144,9 +178,9 @@ static const Test TESTS[] = {
     {"paridad_hex",             "vecinos de columnas par e impar del mapa (impares bajadas media celda)", t_paridad_hex},
     {"vecindad_simetrica",      "si A es vecino de B, B es vecino de A", t_vecindad_simetrica},
     {"rng_reproducible",        "uniforme() da lo mismo con los mismos argumentos y cae en [0, 1)", t_rng_reproducible},
-    {"grilla_vacia",            "sin escarabajos al inicio, no aparecen escarabajos", NULL},
+    {"grilla_vacia",            "sin escarabajos al inicio, no aparecen escarabajos", t_grilla_vacia},
     {"densidades_en_rango",     "todas las densidades quedan en [0, 1]", NULL},
-    {"equilibrio_logistico",    "con gamma1 = 0, una celda tiende a 1 - d/b = 0.8", NULL},
+    {"equilibrio_logistico",    "sólo la microescala: una celda tiende a 1 - d/b = 0.8", t_equilibrio_logistico},
     {"openmp_igual_secuencial", "con 1 y con k hebras el resultado es idéntico", NULL},
     {"reparto_filas",           "el reparto BSP cubre todas las filas sin huecos ni solapes", NULL},
     {"bsp_igual_secuencial",    "con 2 y 3 procesadores (diseños A y B) se obtiene lo mismo", NULL},
