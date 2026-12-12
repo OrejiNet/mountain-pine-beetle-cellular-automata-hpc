@@ -11,6 +11,7 @@
 #include "params.h"
 #include "grilla.h"
 #include "hexgrid.h"
+#include "rng.h"
 
 #define CHECK(cond)                                                             \
     do {                                                                        \
@@ -114,13 +115,35 @@ static int t_vecindad_simetrica(void)
     return 1;
 }
 
+/* ------------------------------------------------------------------- rng */
+
+static int t_rng_reproducible(void)
+{
+    double a = uniforme(12345, 3, 1000, 7);
+    CHECK(a == uniforme(12345, 3, 1000, 7));
+    CHECK(a != uniforme(12346, 3, 1000, 7));
+    CHECK(a != uniforme(12345, 4, 1000, 7));
+    CHECK(a != uniforme(12345, 3, 1001, 7));
+    CHECK(a != uniforme(12345, 3, 1000, 8));
+    CHECK(uniforme(1, ANIO_INICIAL, 0, 0) != uniforme(1, 0, 0, 0));
+    double suma = 0.0;
+    const int n = 1000000;
+    for (int k = 0; k < n; k++) {
+        double u = uniforme(42, k % 10, k / 10, k % 7);
+        CHECK(u >= 0.0 && u < 1.0);
+        suma += u;
+    }
+    CHECK(fabs(suma / n - 0.5) < 0.002);
+    return 1;
+}
+
 static const Test TESTS[] = {
     {"params_por_defecto_validos", "los valores de la Tabla 2 pasan la validación", t_params_por_defecto_validos},
     {"params_invalidos",        "phi+rho > 1, gamma fuera de [0,1] y N chico se rechazan", t_params_invalidos},
     {"grilla_crear_ceros",      "la grilla con halo se reserva en 0 con el ancho correcto", t_grilla_crear_ceros},
     {"paridad_hex",             "vecinos de columnas par e impar del mapa (impares bajadas media celda)", t_paridad_hex},
     {"vecindad_simetrica",      "si A es vecino de B, B es vecino de A", t_vecindad_simetrica},
-    {"rng_reproducible",        "uniforme() da lo mismo con los mismos argumentos y cae en [0, 1)", NULL},
+    {"rng_reproducible",        "uniforme() da lo mismo con los mismos argumentos y cae en [0, 1)", t_rng_reproducible},
     {"grilla_vacia",            "sin escarabajos al inicio, no aparecen escarabajos", NULL},
     {"densidades_en_rango",     "todas las densidades quedan en [0, 1]", NULL},
     {"equilibrio_logistico",    "con gamma1 = 0, una celda tiende a 1 - d/b = 0.8", NULL},
