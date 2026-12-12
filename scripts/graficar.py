@@ -146,9 +146,10 @@ def graficar_escala(archivos, salida, nombre, titulo):
             estilo.update(linestyle="none", marker="s")
             desp = np.linspace(-0.3, 0.3, len(nuc)) if len(nuc) > 1 else [0.0]
             nuc = [x + dx for x, dx in zip(nuc, desp)]
-            for x, y, fila in zip(nuc, sp, d):
+            for k, (x, y, fila) in enumerate(zip(nuc, sp, d)):
+                arriba = k % 2 == 1      # alterna arriba/abajo para que las etiquetas no choquen
                 a1.annotate(f"{fila['procesadores']}×{fila['hebras']}", (x, y), textcoords="offset points",
-                            xytext=(0, -14), ha="center", fontsize=8, color=TEXTO2)
+                            xytext=(0, 9 if arriba else -14), ha="center", fontsize=8, color=TEXTO2)
         a1.plot(nuc, sp, **estilo)
         a2.plot(nuc, ef, **estilo)
     xs = np.arange(1, maximo + 1)

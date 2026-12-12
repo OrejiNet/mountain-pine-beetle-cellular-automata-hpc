@@ -39,10 +39,11 @@ def main():
     ap.add_argument("--mapa-anios", default="40")
     a = ap.parse_args()
     B = a.bench
-    out = ["% Generado por scripts/tablas_informe.py — no editar a mano.", ""]
+    out = []          # tablas
+    macros = []       # macros sueltas (se escriben antes que las tablas)
 
     def macro(nombre, valor):
-        out.append(f"\\newcommand{{\\{nombre}}}{{{valor}}}")
+        macros.append(f"\\newcommand{{\\{nombre}}}{{{valor}}}")
 
     # ---------------------------------------------------------------- máquina
     maquina = "procesador de 4 núcleos físicos"
@@ -70,7 +71,16 @@ def main():
             macro(f"Sp{nombre}{palabra}", num(float(f["speedup"])))
             macro(f"Ef{nombre}{palabra}", num(float(f["eficiencia"])))
             macro(f"T{nombre}{palabra}", num(float(f["tiempo_s"])))
-    macro("TBSPuno", num(float(buscar(bsp, procesadores=1)["tiempo_s"])))
+    tb1 = float(buscar(bsp, procesadores=1)["tiempo_s"])
+    macro("TBSPuno", num(tb1))
+    macro("SpBSPcuatroRel", num(tb1 / float(buscar(bsp, procesadores=4)["tiempo_s"])))
+    macro("BSPunoMasRapido", num(100 * (1 - tb1 / T1), 0))
+    ruta_bc = os.path.join(B, "base_comun.csv")
+    if os.path.exists(ruta_bc):
+        bc = [f for f in leer(ruta_bc) if f["inicial"] == "uniforme" and f["inclusion"] == "1"][0]
+        macro("BaseMin", num(float(bc["min_s"])))
+        macro("BaseMax", num(float(bc["max_s"])))
+        macro("BaseN", bc["n"])
     for f in hib:
         nombre = {"4": "Cuatro", "2": "Dos", "1": "Uno"}[f["procesadores"]] + "x" + \
                  {"1": "uno", "2": "dos", "4": "cuatro"}[f["hebras"]]
@@ -138,11 +148,11 @@ def main():
     # ------------------------------------------------------------ desbalance
     de = leer(os.path.join(B, "desbalance.csv"))
     out += ["", r"\newcommand{\TablaDesbalance}{%", r"\begin{tabular}{llrrrrr}", r"\toprule",
-            r"Versión & Inicial & Tiempo (s) & $w_{\max}$ (s) & $w_{\min}$ (s) & Espera máx. (s) & $w_{\max}/w_{\min}$ \\",
+            r"Versión & Inicial & Tiempo (s) & $w_{\max}$ (s) & $w_{\min}$ (s) & Espera (s) & $w_{\max}/w_{\min}$ \\",
             r"\midrule"]
     for f in de:
         if f["diseno"] == "S":
-            ver = f"OpenMP {f['hebras']} hebras, \\texttt{{{f['schedule']}}}"
+            ver = f"OpenMP $h={f['hebras']}$, \\texttt{{{f['schedule']}}}"
             out.append(f"{ver} & {f['inicial']} & {num(float(f['tiempo_s']))} & -- & -- & -- & -- \\\\")
         else:
             wmax, wmin = float(f["w_max"]), float(f["w_min"])
@@ -165,7 +175,8 @@ def main():
         pass
 
     with open(a.salida, "w") as f:
-        f.write("\n".join(out) + "\n")
+        cabecera = ["% Generado por scripts/tablas_informe.py — no editar a mano.", ""]
+        f.write("\n".join(cabecera + macros + out) + "\n")
     print(f"escrito {a.salida}")
 
 

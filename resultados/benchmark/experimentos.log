@@ -1,0 +1,46 @@
+modo hebras: grilla 256x256, 10 años, 5 repeticiones
+  p=1 h=1 S uniforme static inc=1               t=   7.041 s
+  p=1 h=2 S uniforme static inc=1               t=   3.517 s
+  p=1 h=4 S uniforme static inc=1               t=   1.852 s
+  p=1 h=8 S uniforme static inc=1               t=   1.221 s
+escrito resultados/benchmark/hebras.csv
+modo bsp: grilla 256x256, 10 años, 5 repeticiones
+  p=1 h=1 S uniforme static inc=1               t=   6.588 s
+  p=1 h=1 A uniforme static inc=1               t=   5.854 s
+  p=2 h=1 A uniforme static inc=1               t=   3.096 s
+  p=4 h=1 A uniforme static inc=1               t=   1.802 s
+escrito resultados/benchmark/bsp.csv
+modo hibrido: grilla 256x256, 10 años, 5 repeticiones
+  p=1 h=1 S uniforme static inc=1               t=   6.006 s
+  p=4 h=1 A uniforme static inc=1               t=   1.838 s
+  p=2 h=2 A uniforme static inc=1               t=   1.765 s
+  p=1 h=4 A uniforme static inc=1               t=   1.841 s
+escrito resultados/benchmark/hibrido.csv
+p=2  r=5.44 Gflop/s
+  put  (1 palabra): G=6.552e-08 s/double (356.3 flops)  L=2.748e-06 s (14943 flops)  R2=0.9252
+  send (bloques):   G=2.325e-09 s/double (12.6 flops)  L=2.797e-06 s (15210 flops)  R2=0.5281
+p=4  r=4.93 Gflop/s
+  put  (1 palabra): G=7.943e-08 s/double (391.3 flops)  L=8.864e-06 s (43663 flops)  R2=0.9953
+  send (bloques):   G=3.472e-09 s/double (17.1 flops)  L=1.148e-05 s (56525 flops)  R2=0.7935
+modo ab: grilla 256x256, 10 años, 5 repeticiones
+  p=1 h=1 S uniforme static inc=1               t=   6.576 s
+  p=2 h=1 A uniforme static inc=1               t=   2.962 s
+  p=2 h=1 B uniforme static inc=1               t=   3.082 s
+  p=4 h=1 A uniforme static inc=1               t=   1.810 s
+  p=4 h=1 B uniforme static inc=1               t=   1.925 s
+  p=1 h=1 S uniforme static inc=0               t=   5.320 s
+  p=2 h=1 A uniforme static inc=0               t=   2.792 s
+  p=2 h=1 B uniforme static inc=0               t=   2.748 s
+  p=4 h=1 A uniforme static inc=0               t=   1.722 s
+  p=4 h=1 B uniforme static inc=0               t=   1.761 s
+escrito resultados/benchmark/ab.csv
+modo desbalance: grilla 256x256, 10 años, 5 repeticiones
+  p=1 h=1 S uniforme static inc=1               t=   5.734 s
+  p=4 h=1 A uniforme static inc=1               t=   1.855 s
+  p=1 h=1 S mancha static inc=1                 t=   0.478 s
+  p=4 h=1 A mancha static inc=1                 t=   0.301 s
+  p=1 h=4 S mancha static inc=1                 t=   0.306 s
+  p=1 h=1 S mancha dynamic inc=1                t=   0.569 s
+  p=1 h=4 S mancha dynamic inc=1                t=   0.174 s
+escrito resultados/benchmark/desbalance.csv
+listo: resultados/benchmark

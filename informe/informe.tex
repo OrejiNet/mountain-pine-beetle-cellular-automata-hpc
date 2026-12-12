@@ -24,6 +24,7 @@
 
 \graphicspath{{figuras/}{../docs/img/}}
 \decimalpoint
+\emergencystretch=3em   % evita líneas que se salen del margen con texto en \texttt
 
 \definecolor{usachazul}{HTML}{00A499}
 \definecolor{usachnaranjo}{HTML}{EA7600}
@@ -53,11 +54,11 @@
 \begin{titlepage}
   \thispagestyle{empty}
   \noindent
-  \begin{minipage}[c]{0.5\textwidth}
-    \includegraphics[height=2.2cm]{logo-usach-fing.png}
+  \begin{minipage}[c]{0.49\textwidth}
+    \includegraphics[height=2.2cm,width=\linewidth,keepaspectratio]{logo-usach-fing.png}%
   \end{minipage}%
-  \begin{minipage}[c]{0.5\textwidth}
-    \raggedleft\includegraphics[height=2.2cm]{logo-usach-diinf.png}
+  \begin{minipage}[c]{0.49\textwidth}
+    \raggedleft\includegraphics[height=2.2cm,width=\linewidth,keepaspectratio]{logo-usach-diinf.png}
   \end{minipage}
 
   \vspace{1.2cm}
@@ -252,9 +253,9 @@ misma grilla y las mismas series que la versión secuencial.
 
 \subsection{OpenMP}
 
-Cada regla recorre las filas con \texttt{\#pragma omp parallel for}. La microescala usa
-\texttt{schedule(runtime)} para poder comparar \texttt{static} y \texttt{dynamic}: las celdas vacías se saltan,
-así que con una infestación concentrada el trabajo por fila es muy desigual.
+{\sloppy Cada regla recorre las filas con \texttt{\#pragma omp parallel for}. La microescala
+usa \texttt{schedule(runtime)} para poder comparar \texttt{static} y \texttt{dynamic}: las celdas vacías se saltan,
+así que con una infestación concentrada el trabajo por fila es muy desigual.\par}
 
 \subsection{BSP con BSPonMPI}
 

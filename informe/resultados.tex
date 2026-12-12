@@ -1,0 +1,112 @@
+% Generado por scripts/tablas_informe.py — no editar a mano.
+
+\newcommand{\Maquina}{11th Gen Intel Core i7-11370H @ 3.30GHz (4 núcleos físicos, 8 hebras)}
+\newcommand{\MapaFilas}{60}
+\newcommand{\MapaAnios}{60}
+\newcommand{\TSecuencial}{6{,}58}
+\newcommand{\SpOMPdos}{1{,}87}
+\newcommand{\EfOMPdos}{0{,}93}
+\newcommand{\TOMPdos}{3{,}52}
+\newcommand{\SpOMPcuatro}{3{,}55}
+\newcommand{\EfOMPcuatro}{0{,}89}
+\newcommand{\TOMPcuatro}{1{,}85}
+\newcommand{\SpOMPocho}{5{,}39}
+\newcommand{\EfOMPocho}{0{,}67}
+\newcommand{\TOMPocho}{1{,}22}
+\newcommand{\SpBSPdos}{2{,}12}
+\newcommand{\EfBSPdos}{1{,}06}
+\newcommand{\TBSPdos}{3{,}10}
+\newcommand{\SpBSPcuatro}{3{,}65}
+\newcommand{\EfBSPcuatro}{0{,}91}
+\newcommand{\TBSPcuatro}{1{,}80}
+\newcommand{\TBSPuno}{5{,}85}
+\newcommand{\SpBSPcuatroRel}{3{,}25}
+\newcommand{\BSPunoMasRapido}{11}
+\newcommand{\BaseMin}{5{,}73}
+\newcommand{\BaseMax}{7{,}04}
+\newcommand{\BaseN}{5}
+\newcommand{\SpHibCuatroxuno}{3{,}58}
+\newcommand{\SpHibDosxdos}{3{,}73}
+\newcommand{\SpHibUnoxcuatro}{3{,}57}
+\newcommand{\GputDosNs}{65{,}5}
+\newcommand{\LputDosUs}{2{,}7}
+\newcommand{\GputDosFlops}{356}
+\newcommand{\LputDosFlops}{14943}
+\newcommand{\GsendDosNs}{2{,}3}
+\newcommand{\LsendDosUs}{2{,}8}
+\newcommand{\GsendDosFlops}{13}
+\newcommand{\LsendDosFlops}{15210}
+\newcommand{\RDosGflops}{5{,}44}
+\newcommand{\GputCuatroNs}{79{,}4}
+\newcommand{\LputCuatroUs}{8{,}9}
+\newcommand{\GputCuatroFlops}{391}
+\newcommand{\LputCuatroFlops}{43663}
+\newcommand{\GsendCuatroNs}{3{,}5}
+\newcommand{\LsendCuatroUs}{11{,}5}
+\newcommand{\GsendCuatroFlops}{17}
+\newcommand{\LsendCuatroFlops}{56525}
+\newcommand{\RCuatroGflops}{4{,}93}
+\newcommand{\ABdifMedida}{0{,}115}
+\newcommand{\ABdifPredicha}{0{,}154}
+\newcommand{\ABporcentaje}{6{,}4}
+\newcommand{\WFilaMs}{2{,}57}
+\newcommand{\DesStatic}{0{,}31}
+\newcommand{\DesDynamic}{0{,}17}
+\newcommand{\DesMejora}{43}
+\newcommand{\DesManchaRazon}{38{,}0}
+\newcommand{\DesManchaEspera}{0{,}29}
+\newcommand{\DesUnifEspera}{0{,}240}
+
+\newcommand{\TablaEscala}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Versión & Procesos & Hebras & Tiempo (s) & Speedup & Eficiencia \\
+\midrule
+OpenMP & 1 & 1 & 6{,}58 & 1{,}00 & 1{,}00 \\
+OpenMP & 1 & 2 & 3{,}52 & 1{,}87 & 0{,}93 \\
+OpenMP & 1 & 4 & 1{,}85 & 3{,}55 & 0{,}89 \\
+OpenMP & 1 & 8 & 1{,}22 & 5{,}39 & 0{,}67 (HT) \\
+BSP (diseño A) & 1 & 1 & 5{,}85 & 1{,}12 & 1{,}12 \\
+BSP (diseño A) & 2 & 1 & 3{,}10 & 2{,}12 & 1{,}06 \\
+BSP (diseño A) & 4 & 1 & 1{,}80 & 3{,}65 & 0{,}91 \\
+Híbrido (A) & 4 & 1 & 1{,}84 & 3{,}58 & 0{,}89 \\
+Híbrido (A) & 2 & 2 & 1{,}76 & 3{,}73 & 0{,}93 \\
+Híbrido (A) & 1 & 4 & 1{,}84 & 3{,}57 & 0{,}89 \\
+\bottomrule
+\end{tabular}}
+
+\newcommand{\TablaGL}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Forma & $p$ & $G$ (ns/\emph{double}) & $L$ (\textmu s) & $G$ (flops) & $R^2$ \\
+\midrule
+\texttt{bsp\_put} de 1 palabra & 2 & 65{,}5 & 2{,}7 & 356 & 0{,}93 \\
+\texttt{bsp\_put} de 1 palabra & 4 & 79{,}4 & 8{,}9 & 391 & 1{,}00 \\
+\texttt{bsp\_send} en bloques & 2 & 2{,}3 & 2{,}8 & 13 & 0{,}53 \\
+\texttt{bsp\_send} en bloques & 4 & 3{,}5 & 11{,}5 & 17 & 0{,}79 \\
+\bottomrule
+\end{tabular}}
+
+\newcommand{\TablaAB}{%
+\begin{tabular}{llrrrrr}
+\toprule
+Inclusión & $p$ & $T_A$ (s) & $T_B$ (s) & $T_B - T_A$ medido (s) & predicho (s) \\
+\midrule
+sí & 2 & 2{,}96 & 3{,}08 & 0{,}121 & 0{,}077 \\
+sí & 4 & 1{,}81 & 1{,}93 & 0{,}115 & 0{,}154 \\
+no & 2 & 2{,}79 & 2{,}75 & -0{,}044 & 0{,}051 \\
+no & 4 & 1{,}72 & 1{,}76 & 0{,}038 & 0{,}103 \\
+\bottomrule
+\end{tabular}}
+
+\newcommand{\TablaDesbalance}{%
+\begin{tabular}{llrrrrr}
+\toprule
+Versión & Inicial & Tiempo (s) & $w_{\max}$ (s) & $w_{\min}$ (s) & Espera (s) & $w_{\max}/w_{\min}$ \\
+\midrule
+BSP A, $p=4$ & uniforme & 1{,}86 & 1{,}80 & 1{,}62 & 0{,}24 & 1{,}1 \\
+BSP A, $p=4$ & mancha & 0{,}30 & 0{,}28 & 0{,}01 & 0{,}29 & 38{,}0 \\
+OpenMP $h=4$, \texttt{static} & mancha & 0{,}31 & -- & -- & -- & -- \\
+OpenMP $h=4$, \texttt{dynamic} & mancha & 0{,}17 & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}}
