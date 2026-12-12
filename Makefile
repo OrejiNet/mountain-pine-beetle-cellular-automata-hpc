@@ -9,6 +9,7 @@
 # instalación trae un compilador envoltorio (por ejemplo bspcc), pueden usarlo
 # como BSPCC en vez de mpicc + flags.
 
+PYTHON ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
 CC       = gcc
 MPICC   ?= mpicc
 # BSPonMPI está escrito en C++: los ejecutables BSP se enlazan con mpicxx (como bspcc).
