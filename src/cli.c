@@ -7,7 +7,7 @@
 void cli_ayuda(const char *programa, int acepta_diseno)
 {
     printf("Uso: %s [--filas N] [--cols N] [--anios N] [--semilla N]\n"
-           "       [--gamma1 X] [--gamma2 X] [--inicial centro|aleatorio|uniforme|mapa.csv]\n"
+           "       [--gamma1 X] [--gamma2 X] [--inicial centro|aleatorio|uniforme|mancha|mapa.csv]\n"
            "       [--salida carpeta] [--sin-inclusion] [--supervivencia paper|nuevas]\n"
            "       [--schedule static|dynamic]%s\n"
            "Hebras OpenMP: variable de entorno OMP_NUM_THREADS.\n",

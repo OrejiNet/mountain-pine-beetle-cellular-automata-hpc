@@ -36,25 +36,33 @@ static void tablas_paso(const Params *p, double *nace, double *cambia)
     }
 }
 
-/* M réplicas del proceso de nacimiento y muerte desde n0; devuelve la suma de los n finales. */
+/*
+ * M réplicas del proceso de nacimiento y muerte desde n0; devuelve la suma de
+ * los n finales. Las réplicas avanzan juntas paso a paso (cadenas
+ * independientes: el procesador las solapa) y sin saltos: con n = 0 las dos
+ * probabilidades son 0 y n queda en 0. Los números aleatorios y el orden de
+ * la suma son los mismos que réplica por réplica.
+ */
 static long replicas(const Params *p, const double *nace, const double *cambia,
                      int anio, int64_t celda, int n0)
 {
     const uint64_t base = rng_base(p->semilla, anio, celda);
     const int M = p->M, N = p->N;
-    long suma = 0;
-    for (int r = 0; r < M; r++) {
-        int n = n0;
-        int64_t f = (int64_t)r * N;
-        for (int k = 0; k < N && n > 0; k++) {
-            double u = uniforme_desde(base, f + k);
-            if (u < nace[n])
-                n++;
-            else if (u < cambia[n])
-                n--;
+    int n[M];
+    for (int r = 0; r < M; r++)
+        n[r] = n0;
+    for (int k = 0; k < N; k++) {
+        for (int r = 0; r < M; r++) {
+            double u = uniforme_desde(base, (int64_t)r * N + k);
+            int x = n[r];
+            int nac = u < nace[x];
+            int mue = (u < cambia[x]) & !nac;
+            n[r] = x + nac - mue;
         }
-        suma += n;
     }
+    long suma = 0;
+    for (int r = 0; r < M; r++)
+        suma += n[r];
     return suma;
 }
 
