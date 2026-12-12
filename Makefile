@@ -24,12 +24,12 @@ BSP_INC  = -I$(BSP_DIR)/include
 BSP_LIB  = -L$(BSP_DIR)/lib -lbsponmpi
 
 BUILD  = build
-COMUN  = params grilla hexgrid rng reglas simulacion inicial io cli
+COMUN  = params grilla hexgrid rng reglas simulacion inicial io cli patron
 OBJS   = $(COMUN:%=$(BUILD)/%.o)
 
 .PHONY: all bsp hola-bsp test test-bsp asan clean
 
-all: $(BUILD)/simular $(BUILD)/test_modelo
+all: $(BUILD)/simular $(BUILD)/calibrar $(BUILD)/test_modelo
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -38,6 +38,9 @@ $(BUILD)/%.o: src/%.c include/*.h | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/simular: apps/simular.c $(OBJS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -o $@ $(LDLIBS)
+
+$(BUILD)/calibrar: apps/calibrar.c $(OBJS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -o $@ $(LDLIBS)
 
 $(BUILD)/test_modelo: tests/test_modelo.c $(OBJS)
@@ -79,9 +82,9 @@ test-bsp: $(BUILD)/test_bsp
 	OMP_NUM_THREADS=1 $(MPIRUN) -np 3 ./$(BUILD)/test_bsp
 	OMP_NUM_THREADS=2 $(MPIRUN) -x OMP_NUM_THREADS -np 2 ./$(BUILD)/test_bsp
 
-test: $(BUILD)/test_modelo $(BUILD)/simular
+test: $(BUILD)/test_modelo $(BUILD)/simular $(BUILD)/calibrar
 	./$(BUILD)/test_modelo
-	./tests/test_cli.sh ./$(BUILD)/simular
+	./tests/test_cli.sh ./$(BUILD)/simular ./$(BUILD)/calibrar
 
 # Tests con AddressSanitizer/UBSan (lecturas fuera del arreglo, etc.)
 ASAN_FLAGS = -std=c11 -O1 -g -Wall -Wextra -fopenmp -fsanitize=address,undefined

@@ -56,6 +56,24 @@ else
     falla csv_valido "$(head -3 "$TMP/e/series.csv" 2>&1)"
 fi
 
+# 6. calibrar: mismo CSV con 1 y con 4 hebras, encabezado y K filas
+CAL=${2:-./build/calibrar}
+A="--muestras 6 --replicas 2 --anios 4 --filas 12 --cols 12 --foco 6,5 --semilla 7"
+if OMP_NUM_THREADS=1 "$CAL" $A --salida "$TMP/c1.csv" > /dev/null 2>&1 \
+   && OMP_NUM_THREADS=4 "$CAL" $A --salida "$TMP/c4.csv" > /dev/null 2>&1 \
+   && cmp -s "$TMP/c1.csv" "$TMP/c4.csv" \
+   && head -1 "$TMP/c1.csv" | grep -q '^k,gamma1,phi,afectadas,densidad,complejidad$' \
+   && [ "$(wc -l < "$TMP/c1.csv")" -eq 7 ] \
+   && python3 -c "
+import csv,sys
+f=list(csv.DictReader(open(sys.argv[1])))
+ok=all(0.6<=float(r['gamma1'])<=1 and 1/6<=float(r['phi'])<=5/6 and float(r['afectadas'])>0 for r in f)
+sys.exit(0 if ok else 1)" "$TMP/c1.csv"; then
+    ok calibrar
+else
+    falla calibrar "$(head -3 "$TMP/c1.csv" 2>&1)"
+fi
+
 # 5. opción desconocida -> error
 if "$BIN" --nada 3 > /dev/null 2>&1; then falla opcion_desconocida "aceptó --nada"; else ok opcion_desconocida; fi
 

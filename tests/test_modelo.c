@@ -14,6 +14,7 @@
 #include "rng.h"
 #include "reglas.h"
 #include "simulacion.h"
+#include "patron.h"
 #include "inicial.h"
 
 #ifdef _OPENMP
@@ -54,6 +55,65 @@ static int t_params_invalidos(void)
     p = PARAMS_POR_DEFECTO;
     p.N = 10;               /* b*C/(4N) + d*C/N = 2.5 + 2 > 1 */
     CHECK(params_validar(&p) != 0);
+    return 1;
+}
+
+static int t_params_ps_saturado(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.phi = 5.0 / 6; p.rho = 1.0 / 3;
+    CHECK(params_validar(&p) != 0);     /* por defecto se rechaza */
+    p.ps_saturado = 1;
+    CHECK(params_validar(&p) == 0);     /* en la calibración, p_S > 1 = supervivencia segura */
+    p.phi = -0.1;
+    CHECK(params_validar(&p) != 0);     /* negativos siguen prohibidos */
+    return 1;
+}
+
+/* ---------------------------------------------------------------- patron (calibración) */
+
+static int t_patron_vacio(void)
+{
+    Grilla g; CHECK(grilla_crear(&g, 6, 6, 1) == 0);
+    int a; double dm, cx;
+    patron_estadisticas(&g, &a, &dm, &cx);
+    CHECK(a == 0 && dm == 0.0 && cx == 0.0);
+    grilla_liberar(&g);
+    return 1;
+}
+
+static int t_patron_una_celda(void)
+{
+    Grilla g; CHECK(grilla_crear(&g, 6, 5, 1) == 0);
+    g.v[IDX(&g, 1 + 3, 1 + 2)] = 0.5;
+    int a; double dm, cx;
+    patron_estadisticas(&g, &a, &dm, &cx);
+    CHECK(a == 1 && fabs(dm - 0.5 / 30) < 1e-15 && cx == 6.0);
+    grilla_liberar(&g);
+    return 1;
+}
+
+static int t_patron_dos_vecinas(void)
+{
+    Grilla g; CHECK(grilla_crear(&g, 6, 6, 1) == 0);
+    g.v[IDX(&g, 1 + 3, 1 + 2)] = 0.5;
+    g.v[IDX(&g, 1 + 2, 1 + 2)] = 0.4;          /* misma columna, fila de arriba: vecinas */
+    int a; double dm, cx;
+    patron_estadisticas(&g, &a, &dm, &cx);
+    CHECK(a == 2 && cx == 5.0);                 /* (12 - 2) / 2 */
+    grilla_liberar(&g);
+    return 1;
+}
+
+static int t_patron_borde(void)
+{
+    Grilla g; CHECK(grilla_crear(&g, 4, 4, 2) == 0);
+    g.v[IDX(&g, 2 + 0, 1 + 0)] = 1.0;          /* esquina */
+    g.v[IDX(&g, 0, 1)] = 0.9;                   /* basura en el halo: no debe contar */
+    int a; double dm, cx;
+    patron_estadisticas(&g, &a, &dm, &cx);
+    CHECK(a == 1 && cx == 6.0);
+    grilla_liberar(&g);
     return 1;
 }
 
@@ -412,6 +472,11 @@ static int t_inicial_mancha(void)
 static const Test TESTS[] = {
     {"params_por_defecto_validos", "los valores de la Tabla 2 pasan la validación", t_params_por_defecto_validos},
     {"params_invalidos",        "phi+rho > 1, gamma fuera de [0,1] y N chico se rechazan", t_params_invalidos},
+    {"params_ps_saturado",      "phi+rho > 1 sólo se acepta con ps_saturado (calibración)", t_params_ps_saturado},
+    {"patron_vacio",            "patrón vacío: 0 afectadas, densidad 0, complejidad 0", t_patron_vacio},
+    {"patron_una_celda",        "una celda: complejidad 6 y densidad media = suma/(filas*cols)", t_patron_una_celda},
+    {"patron_dos_vecinas",      "dos celdas vecinas: complejidad (12-2)/2 = 5", t_patron_dos_vecinas},
+    {"patron_borde",            "en el borde el exterior no cuenta como vecino afectado", t_patron_borde},
     {"grilla_crear_ceros",      "la grilla con halo se reserva en 0 con el ancho correcto", t_grilla_crear_ceros},
     {"paridad_hex",             "vecinos de columnas par e impar del mapa (impares bajadas media celda)", t_paridad_hex},
     {"vecindad_simetrica",      "si A es vecino de B, B es vecino de A", t_vecindad_simetrica},
