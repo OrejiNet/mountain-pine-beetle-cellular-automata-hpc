@@ -1,0 +1,28 @@
+gcc -Iinclude -std=c11 -O1 -g -Wall -Wextra -fopenmp -Wno-unused-parameter -fsanitize=address,undefined src/params.c src/grilla.c src/hexgrid.c src/rng.c src/reglas.c src/simulacion.c src/inicial.c src/io.c tests/test_modelo.c -o build/test_modelo_asan -lm
+./build/test_modelo_asan
+OK    params_por_defecto_validos
+parámetros inválidos: se necesita phi, rho >= 0 y phi + rho <= 1
+parámetros inválidos: gamma1 y gamma2 deben estar en [0, 1]
+parámetros inválidos: b*C/(4N) + d*C/N debe ser <= 1 (aumentar N)
+OK    params_invalidos
+OK    grilla_crear_ceros
+OK    paridad_hex
+OK    vecindad_simetrica
+OK    rng_reproducible
+OK    grilla_vacia
+OK    conservacion
+OK    emision_foco
+OK    densidades_en_rango
+    frecuencia de inclusión = 0.2972 (esperado 0.30)
+OK    inclusion_aislada
+    pi tras 30 años = 0.8040 (esperado ~ 1 - d/b = 0.8)
+OK    equilibrio_logistico
+OK    openmp_igual_secuencial
+OK    mas_hebras_que_filas
+OK    grillas_degeneradas
+    infestadas: año 0 = 1, año 15 = 10
+OK    foco_se_expande
+SKIP  reparto_filas              el reparto BSP cubre todas las filas sin huecos ni solapes
+SKIP  bsp_igual_secuencial       con 2 y 3 procesadores (diseños A y B) se obtiene lo mismo
+
+16 pasan, 0 fallan, 2 pendientes
