@@ -85,6 +85,7 @@ test-bsp: $(BUILD)/test_bsp
 test: $(BUILD)/test_modelo $(BUILD)/simular $(BUILD)/calibrar
 	./$(BUILD)/test_modelo
 	./tests/test_cli.sh ./$(BUILD)/simular ./$(BUILD)/calibrar
+	$(PYTHON) tests/test_calibracion.py
 
 # Tests con AddressSanitizer/UBSan (lecturas fuera del arreglo, etc.)
 ASAN_FLAGS = -std=c11 -O1 -g -Wall -Wextra -fopenmp -fsanitize=address,undefined
