@@ -101,6 +101,8 @@ Experimentos propuestos:
 
 ## Experimentos de rendimiento
 
+**Tamaño base:** grilla de 256 × 256, 10 años, inicial `uniforme` (bosque ocupado entero), semilla 12345. En la máquina del equipo (i7-11370H) tarda ≈ 11 s con 1 hebra y ≈ 2,9 s con 4. Con 512 × 512 serían ≈ 45 s por corrida, demasiado para repetir cada punto 5 veces.
+
 Todo se corre en una sola máquina multinúcleo. Eso fija el techo: el escalamiento llega hasta los **núcleos físicos** disponibles, y p × hebras nunca debe pasarse de ese número, porque en cuanto hay más procesos que núcleos el tiempo que se mide es de competencia por la CPU y la curva de speedup deja de significar algo.
 
 - Escalamiento fuerte de 1 núcleo hasta el máximo de la máquina: sólo OpenMP, sólo BSP e híbrido (por ejemplo 4 procesadores × 2 hebras en 8 núcleos).

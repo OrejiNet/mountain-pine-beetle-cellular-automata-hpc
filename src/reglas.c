@@ -1,4 +1,6 @@
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "reglas.h"
 #include "hexgrid.h"
@@ -19,19 +21,36 @@ static inline int dentro_mapa(const Params *p, int fg)
     return fg >= 0 && fg < p->filas;
 }
 
-/* M réplicas del proceso de nacimiento y muerte desde n0; devuelve la suma de los n finales. */
-static long replicas(const Params *p, int anio, int64_t celda, int n0)
+/*
+ * Probabilidades de un paso según n (0..C), con la misma fórmula del modelo:
+ *   nace[n]  = b*n*(1 - n/C)/N
+ *   cambia[n] = nace[n] + d*n/N      (nace si u < nace[n]; muere si u < cambia[n])
+ * Se calculan una vez por llamada: los valores son idénticos a evaluarlos en cada paso.
+ */
+static void tablas_paso(const Params *p, double *nace, double *cambia)
 {
     const double C = p->C, N = p->N;
+    for (int n = 0; n <= p->C; n++) {
+        nace[n] = p->b * n * (1.0 - n / C) / N;
+        cambia[n] = nace[n] + p->d * n / N;
+    }
+}
+
+/* M réplicas del proceso de nacimiento y muerte desde n0; devuelve la suma de los n finales. */
+static long replicas(const Params *p, const double *nace, const double *cambia,
+                     int anio, int64_t celda, int n0)
+{
+    const uint64_t base = rng_base(p->semilla, anio, celda);
+    const int M = p->M, N = p->N;
     long suma = 0;
-    for (int r = 0; r < p->M; r++) {
+    for (int r = 0; r < M; r++) {
         int n = n0;
-        for (int k = 0; k < p->N && n > 0; k++) {
-            double u = uniforme(p->semilla, anio, celda, (int64_t)r * p->N + k);
-            double pn = p->b * n * (1.0 - n / C) / N;
-            if (u < pn)
+        int64_t f = (int64_t)r * N;
+        for (int k = 0; k < N && n > 0; k++) {
+            double u = uniforme_desde(base, f + k);
+            if (u < nace[n])
                 n++;
-            else if (u < pn + p->d * n / N)
+            else if (u < cambia[n])
                 n--;
         }
         suma += n;
@@ -41,6 +60,13 @@ static long replicas(const Params *p, int anio, int64_t celda, int n0)
 
 void microescala(Grilla *P, const Params *p, int anio, int fila_global0, int i0, int i1)
 {
+    double *nace = malloc(2 * (size_t)(p->C + 1) * sizeof(double));
+    if (!nace) {
+        fprintf(stderr, "microescala: sin memoria\n");
+        exit(EXIT_FAILURE);
+    }
+    double *cambia = nace + p->C + 1;
+    tablas_paso(p, nace, cambia);
 #ifdef _OPENMP
     omp_set_schedule(p->schedule_dinamico ? omp_sched_dynamic : omp_sched_static, 0);
 #endif
@@ -55,9 +81,10 @@ void microescala(Grilla *P, const Params *p, int anio, int fila_global0, int i0,
             if (n0 == 0)
                 continue;
             int64_t celda = (int64_t)fg * p->cols + (j - 1);
-            *x = (double)replicas(p, anio, celda, n0) / ((double)p->M * p->C);
+            *x = (double)replicas(p, nace, cambia, anio, celda, n0) / ((double)p->M * p->C);
         }
     }
+    free(nace);
 }
 
 void inclusion(const Grilla *P, Grilla *I, const Params *p, int anio, int fila_global0,

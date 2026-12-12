@@ -28,4 +28,20 @@
 /* U(0, 1) determinista, en [0, 1). celda = fila_global * cols + columna. */
 double uniforme(uint64_t semilla, int anio, int64_t celda, int64_t flujo);
 
+/*
+ * Lo mismo en dos partes, para no recalcular el hash de (semilla, año, celda)
+ * en cada paso de la microescala:
+ *   uniforme(s, a, c, f) == uniforme_desde(rng_base(s, a, c), f)
+ */
+uint64_t rng_base(uint64_t semilla, int anio, int64_t celda);
+
+static inline double uniforme_desde(uint64_t base, int64_t flujo)
+{
+    uint64_t z = (base ^ (uint64_t)flujo) + 0x9E3779B97F4A7C15ULL;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    z ^= z >> 31;
+    return (double)(z >> 11) * 0x1.0p-53;
+}
+
 #endif
