@@ -1,0 +1,7 @@
+Sat Dec 12 16:40:05 -03 2026
+Model name:                              11th Gen Intel(R) Core(TM) i7-11370H @ 3.30GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+Socket(s):                               1
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+6.18.33.2-microsoft-standard-WSL2
