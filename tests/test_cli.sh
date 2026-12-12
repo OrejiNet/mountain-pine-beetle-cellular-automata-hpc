@@ -18,6 +18,14 @@ else
     falla corrida "$(cat "$TMP/out")"
 fi
 
+# 1b. --phi y --rho llegan a los parámetros (resumen.json)
+if "$BIN" --filas 5 --cols 5 --anios 1 --phi 0.25 --rho 0.5 --salida "$TMP/f" > /dev/null 2>&1 \
+   && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if (d['phi'],d['rho'])==(0.25,0.5) else 1)" "$TMP/f/resumen.json"; then
+    ok phi_rho
+else
+    falla phi_rho "--phi/--rho no quedaron en resumen.json"
+fi
+
 # 2. CSV con dimensiones distintas -> error
 printf '0,0,0,0\n0,1,0,0\n0,0,0,0\n' > "$TMP/chico.csv"
 if "$BIN" --filas 30 --cols 30 --anios 1 --inicial "$TMP/chico.csv" --salida "$TMP/b" > /dev/null 2>&1; then
