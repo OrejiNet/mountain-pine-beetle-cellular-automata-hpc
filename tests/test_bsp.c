@@ -83,6 +83,19 @@ static int igual_secuencial(const Params *p, char diseno, const char *inicial)
     return 1;
 }
 
+/* Muy pocas filas por procesador para el halo del diseño B: todos devuelven -1. */
+static int t_B_pocas_filas(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = bsp_nprocs() * halo_necesario(&p, 'B') - 1;
+    p.cols = 10; p.anios = 2;
+    Grilla f;
+    Resultado r;
+    MetricasBSP m[16];
+    CHECK(simular_bsp(&p, 'B', "uniforme", &f, &r, m) == -1);
+    return 1;
+}
+
 static void spmd(void)
 {
     bsp_begin(bsp_nprocs());
@@ -97,6 +110,13 @@ static void spmd(void)
     informar("bsp_A_sin_inclusion", igual_secuencial(&p, 'A', "uniforme"));
     p.inclusion = 1;
     informar("bsp_A_foco_central", igual_secuencial(&p, 'A', "centro"));
+
+    informar("bsp_B_igual_secuencial", igual_secuencial(&p, 'B', "uniforme"));
+    p.inclusion = 0;
+    informar("bsp_B_sin_inclusion", igual_secuencial(&p, 'B', "uniforme"));
+    p.inclusion = 1;
+    informar("bsp_B_foco_central", igual_secuencial(&p, 'B', "centro"));
+    informar("bsp_B_pocas_filas", t_B_pocas_filas());
 
     bsp_end();
 }

@@ -68,7 +68,8 @@ $(BUILD)/test_bsp: $(BUILD)/bsp_test_test_bsp.o $(OBJS_BSP)
 	$(MPICXX) $(CFLAGS) $^ -o $@ $(BSP_LIB) $(LDLIBS)
 
 # Tests BSP: con 1, 2 y 3 procesadores, y en modo híbrido (2 procesos x 2 hebras).
-MPIRUN ?= mpirun --bind-to none
+# --mca osc ^ucx: evita avisos del componente UCX de OpenMPI, que no se usa en una sola máquina.
+MPIRUN ?= mpirun --bind-to none --mca osc ^ucx
 test-bsp: $(BUILD)/test_bsp
 	OMP_NUM_THREADS=1 $(MPIRUN) -np 1 ./$(BUILD)/test_bsp
 	OMP_NUM_THREADS=1 $(MPIRUN) -np 2 ./$(BUILD)/test_bsp
