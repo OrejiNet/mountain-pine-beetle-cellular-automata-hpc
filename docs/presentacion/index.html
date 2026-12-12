@@ -295,7 +295,7 @@ a{color:var(--peach)}
     <div class="card"><h3>Doble buffer</h3>Se guardan dos copias del mapa: se lee de π(t) y se escribe en π(t+1), y al final del año se intercambian. Si no, una celda lee a una vecina ya actualizada y hay una condición de carrera.</div>
     <div class="card"><h3>Gather, no scatter</h3>Cada celda suma lo que le llega en vez de "empujar" a sus vecinas. Así cada hilo escribe sólo en sus celdas y no hacen falta candados.</div>
     <div class="card"><h3>Azar reproducible</h3>Un RNG por contador: hash(semilla, año, celda, flujo). El resultado no depende de cuántas hebras o procesadores hay, y se puede verificar contra la versión secuencial.</div>
-    <div class="card"><h3>Relleno de una celda</h3>Cada bloque tiene una fila y columna extra: en el borde del mapa es la frontera absorbente y entre procesadores es el halo.</div>
+    <div class="card"><h3>Relleno (halo)</h3>Cada bloque tiene filas y columnas extra: en el borde del mapa son la frontera absorbente y entre procesadores son el halo (1 a 3 filas según el diseño).</div>
   </div>
 </section>
 
@@ -306,9 +306,9 @@ a{color:var(--peach)}
     <div>
       <ul>
         <li><b>BSP (memoria distribuida):</b> la grilla se reparte en franjas de filas, una por procesador. El programa avanza en <b>superpasos</b>: cómputo local, envío de mensajes y barrera.</li>
-        <li><b>Halos:</b> cada procesador guarda una fila extra arriba y abajo. Al final de un superpaso hace <code>bsp_send</code> de sus filas borde a los vecinos; después de <code>bsp_sync()</code> las lee con <code>bsp_get_message()</code>.</li>
+        <li><b>Halos:</b> cada procesador guarda filas extra arriba y abajo. Al final de un superpaso hace <code>bsp_send</code> de sus filas borde a los vecinos; después de <code>bsp_sync()</code> las lee con <code>bsp_qsize</code>, <code>bsp_get_tag</code> y <code>bsp_move</code> (BSPonMPI).</li>
         <li><b>OpenMP (memoria compartida):</b> dentro de cada procesador, el cómputo local se reparte entre hebras con <code>#pragma omp parallel for</code> sobre las filas.</li>
-        <li>Ejemplo: 4 procesadores BSP × 2 hebras = 8 núcleos. Corre todo en <b>una sola máquina</b>, así que p × hebras no puede pasarse de los núcleos físicos.</li>
+        <li>Ejemplo: 2 procesadores BSP × 2 hebras = 4 núcleos. Corre todo en <b>una sola máquina</b> (4 núcleos físicos), así que p × hebras no puede pasarse de 4.</li>
       </ul>
     </div>
     <div class="fig"><canvas id="cv-hibrida"></canvas><div class="cap" id="cap-hibrida">Fase: cómputo</div></div>
@@ -317,25 +317,25 @@ a{color:var(--peach)}
 
 <!-- 11. BSP -->
 <section class="slide" data-anim="bsp">
-  <h2>Cada año son dos superpasos BSP</h2>
+  <h2>Diseño A: cada año son dos superpasos BSP</h2>
   <div class="split">
     <div class="steps" id="bsp-steps"></div>
     <div>
 <pre><span class="c"># cada procesador p = bsp_pid() ejecuta, cada año:</span>
 <span class="c"># ---- superpaso 1 ----</span>
 microescala(P)              <span class="c"># omp parallel for</span>
-bsp_send(p-1, P[primera fila])
-bsp_send(p+1, P[última fila])
+bsp_send(p±1, 1+inc filas borde de P)
 bsp_sync()                  <span class="c"># barrera: llegan los halos</span>
-leer_halos(P)               <span class="c"># bsp_get_message()</span>
+leer_halos(P)               <span class="c"># bsp_qsize / bsp_get_tag / bsp_move</span>
 <span class="c"># ---- superpaso 2 ----</span>
-emision(P, E)               <span class="c"># omp parallel for</span>
-bsp_send(p±1, filas borde de E)
+inclusion(P, I)             <span class="c"># sorteo p_I, usa el halo de P</span>
+emision(P, I, E, S)         <span class="c"># S: lo que cada celda entrega</span>
+bsp_send(p±1, fila borde de S)
 bsp_sync()
-leer_halos(E)
-actualizacion(P, E, Pn)     <span class="c"># omp parallel for</span>
+leer_halos(S)
+actualizacion(P, I, E, S, Pn)
 P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
-      <p>Hacen falta dos barreras: la emisión necesita los vecinos de P ya actualizados por la microescala, y la actualización necesita lo que emiten los vecinos (E). Las estadísticas del año viajan junto con los mensajes del superpaso siguiente.</p>
+      <p>Hacen falta dos barreras: la emisión necesita los vecinos de P ya actualizados por la microescala, y la actualización necesita lo que entregan los vecinos (S). Con inclusión (inc = 1) el halo de P es de 2 filas: para saber si una vecina participa hay que mirar las vecinas de ella.</p>
     </div>
   </div>
 </section>
@@ -345,22 +345,22 @@ P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
   <h2>Costo de cada superpaso: w + h·G + L</h2>
   <div class="cols">
     <div class="card"><h3>w: cómputo</h3>Lo que tarda el procesador <b>más cargado</b>: w = máx<sub>p</sub> w<sub>p</sub>. En la microescala, w<sub>p</sub> ∝ (celdas infestadas del procesador) × M × N. Si la plaga se concentra en un procesador, w lo fija él.</div>
-    <div class="card"><h3>h: comunicación</h3>Cada procesador envía y recibe una fila de C celdas a cada vecino: <b>h = 2C</b> por superpaso. No crece con el número de procesadores p.</div>
+    <div class="card"><h3>h: comunicación</h3>Cada procesador envía y recibe filas de n columnas a cada vecino: <b>h ∝ n</b> por superpaso. No crece con el número de procesadores p. (Usamos n para las columnas: C ya es la capacidad de carga).</div>
     <div class="card"><h3>L: sincronización</h3>Costo fijo de cada <code>bsp_sync()</code>. Con dos superpasos por año, se paga <b>2L</b> al año.</div>
   </div>
   <div class="cols">
     <div class="card">
-      <h3>Diseño A: halo de 1 fila</h3>
-      <div class="eq">T<sub>año</sub> = w<sub>micro</sub> + w<sub>disp</sub> + 2·(2C·G + L)</div>
+      <h3>Diseño A: halo de 1 + inc filas</h3>
+      <div class="eq">T<sub>año</sub> = w<sub>micro</sub> + w<sub>disp</sub> + (4 + 2inc)·n·G + 2L</div>
       Simple: dos superpasos y dos barreras por año.
     </div>
     <div class="card">
-      <h3>Diseño B: halo de 2 filas</h3>
-      <div class="eq">T<sub>año</sub> = w′ + 4C·G + L</div>
-      Un solo superpaso por año. Cada procesador recalcula 2 filas extra (w′ &gt; w<sub>micro</sub> + w<sub>disp</sub>), pero se ahorra una barrera.
+      <h3>Diseño B: halo de 2 + inc filas</h3>
+      <div class="eq">T<sub>año</sub> = w′ + (4 + 2inc)·n·G + L</div>
+      Un solo superpaso por año: recibe el halo antes de la microescala y recalcula esas filas (w′ &gt; w<sub>micro</sub> + w<sub>disp</sub>), pero se ahorra una barrera. Posible sólo gracias al RNG por contador.
     </div>
   </div>
-  <p style="margin:0;color:var(--soft)">Con p más grande, w baja como (R·C)/p pero h·G y L se mantienen, así que la comunicación pesa cada vez más. G y L se miden en la propia máquina con un programa de prueba, y con eso se decide entre A y B. Como los procesadores conviven en un mismo computador, los mensajes no salen a una red y G y L quedan más chicos de lo que serían en un clúster.</p>
+  <p style="margin:0;color:var(--soft)">Con p más grande, w baja como (R·n)/p pero h·G y L se mantienen, así que la comunicación pesa cada vez más. G y L se miden en la propia máquina con un programa de prueba, y con eso se decide entre A y B. Como los procesadores conviven en un mismo computador, los mensajes no salen a una red y G y L quedan más chicos de lo que serían en un clúster.</p>
 </section>
 
 <!-- 12. Desbalance y experimentos -->
@@ -369,13 +369,13 @@ P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
   <div class="split">
     <div>
       <p>Las celdas vacías no pueden crecer, así que la microescala se las salta. Si la plaga está concentrada, <b>el procesador que tiene el foco trabaja mucho más</b>. En BSP el superpaso dura lo que el más lento (w = máx), y los demás esperan en <code>bsp_sync()</code>.</p>
-      <h3>Experimentos planificados</h3>
+      <h3>Qué medimos</h3>
       <ul>
-        <li>Escalamiento fuerte de 1 núcleo hasta los que tenga la máquina: sólo OpenMP, sólo BSP e híbrido.</li>
-        <li>Medir G y L localmente y comparar los diseños A y B.</li>
-        <li>Bosque ocupado entero (carga pareja) contra un foco central (carga concentrada).</li>
-        <li>Medir w, h y el tiempo de espera en la barrera de cada procesador.</li>
-        <li>Probar un reparto cíclico de filas en vez de bloques.</li>
+        <li>Escalamiento fuerte hasta los 4 núcleos físicos: sólo OpenMP, sólo BSP e híbrido.</li>
+        <li>G y L de la máquina, y diseño A contra diseño B.</li>
+        <li>Bosque ocupado entero (carga pareja) contra una mancha central (carga concentrada), midiendo w y la espera en <code>bsp_sync()</code> de cada procesador.</li>
+        <li>Dentro de un proceso: <code>schedule(static)</code> contra <code>schedule(dynamic)</code>.</li>
+        <li>El reparto cíclico de filas lo descartamos: cada fila necesitaría halos de otros dos procesadores.</li>
       </ul>
     </div>
     <div class="fig"><canvas id="cv-desb"></canvas><div class="cap">Ilustración: con bloques, sólo el procesador P1 tiene celdas infestadas.</div></div>
@@ -387,10 +387,10 @@ P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
   <h2>Qué cambiamos respecto del paper, y por qué</h2>
   <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(12em,1fr))">
     <div class="card"><h3>Vecindad local</h3>El paper promedia sobre "vecindades de interacción": grupos de celdas infestadas que pueden cruzar todo el mapa. Usamos la vecindad de 7 celdas para que cada celda dependa sólo de sus vecinas y se pueda paralelizar con halos.</div>
-    <div class="card"><h3>Supervivencia</h3>En el paper, una celda que falla el sorteo queda en 0 aunque ya estuviera infestada. Lo aplicamos sólo a colonizaciones nuevas.</div>
-    <div class="card"><h3>Sin inclusión ni estacionalidad</h3>Por ahora todas las celdas participan en la dispersión, y la natalidad no varía en el año. Ambas quedan como extensiones.</div>
-    <div class="card"><h3>Lenguaje: C</h3>Confirmado con el profesor: OpenMP literal con <code>#pragma omp</code> y una biblioteca BSP (tipo BSPlib). El esqueleto ya está en C, con BSPonMPI sobre OpenMPI, y todo corre en una máquina local.</div>
-    <div class="card"><h3>A validar</h3>Comparar la velocidad de expansión con la del paper, y calibrar con la imagen aérea de ScienceBase.</div>
+    <div class="card"><h3>Inclusión y supervivencia: como el paper</h3>Se sortea qué celdas participan (p<sub>I</sub> = w/(1+w)·d<sub>máx</sub>, calculado localmente) y una celda que recibe y falla el sorteo de supervivencia queda en 0. Ambas se pueden apagar por opción.</div>
+    <div class="card"><h3>p<sub>S</sub> con el factor 4/π</h3>p<sub>S</sub> = φ + ρ·(4/π)·arctan(π), con φ + ρ ≤ 1, como en la ecuación 2.3 del paper. Sin estacionalidad.</div>
+    <div class="card"><h3>Lenguaje: C</h3>Confirmado con el profesor: OpenMP con <code>#pragma omp</code> y BSPlib con <b>BSPonMPI</b> sobre OpenMPI. Todo corre en una máquina local de 4 núcleos físicos.</div>
+    <div class="card"><h3>Trabajo futuro</h3>Calibrar con la imagen aérea de ScienceBase (el simulador ya lee un mapa inicial desde CSV) y comparar la velocidad de expansión con la del paper.</div>
   </div>
 </section>
 

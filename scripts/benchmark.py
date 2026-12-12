@@ -6,7 +6,7 @@ queda con la mediana. Todo corre en la misma máquina: p * hebras no debe pasar
 de los núcleos físicos (4 en el equipo de referencia; 8 hebras = hyperthreading).
 
 Modos:
-    hebras      OpenMP con 1, 2, 4, ... hasta --max hebras (OMP_PLACES=cores, OMP_PROC_BIND=close)
+    hebras      OpenMP con 1, 2, 4, ... hasta --max hebras (núcleos fijos con el 0 al final, OMP_PROC_BIND=close)
     bsp         BSP con 1, 2, 4, ... hasta --max procesadores, 1 hebra cada uno
     hibrido     configuraciones p x h de --configs (por defecto 4x1,2x2,1x4)
     ab          diseños A y B, con y sin inclusión, para p en --procs
@@ -38,6 +38,9 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIMULAR = os.path.join(RAIZ, "build", "simular")
 SIMULAR_BSP = os.path.join(RAIZ, "build", "simular_bsp")
 MPIRUN = ["mpirun", "--bind-to", "none", "--mca", "osc", "^ucx", "-x", "OMP_NUM_THREADS"]
+
+# Núcleos físicos con sus dos hebras de hardware (lscpu -e), el 0 al final.
+OMP_PLACES = "{2,3},{4,5},{6,7},{0,1}"
 
 COLUMNAS = ["modo", "procesadores", "hebras", "diseno", "inicial", "schedule", "inclusion",
             "tiempo_s", "speedup", "eficiencia", "w_max", "w_min", "espera_max"]
@@ -73,7 +76,9 @@ class Banco:
             env = dict(os.environ, OMP_NUM_THREADS=str(hebras))
             op = self.opciones_modelo(inicial, schedule, inclusion) + ["--salida", salida]
             if diseno == "S":
-                env.update(OMP_PLACES="cores", OMP_PROC_BIND="close")
+                # Núcleo 0 al final: en WSL atiende al sistema y es ~10 % más lento;
+                # con "cores" la corrida de 1 hebra (la base del speedup) caería ahí.
+                env.update(OMP_PLACES=OMP_PLACES, OMP_PROC_BIND="close")
                 cmd = [SIMULAR] + op
             else:
                 # Sin OMP_PROC_BIND: con --bind-to none, cada proceso ataría sus
