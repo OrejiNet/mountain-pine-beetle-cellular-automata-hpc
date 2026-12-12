@@ -7,7 +7,7 @@
 void cli_ayuda(const char *programa, int acepta_diseno)
 {
     printf("Uso: %s [--filas N] [--cols N] [--anios N] [--semilla N]\n"
-           "       [--gamma1 X] [--gamma2 X] [--inicial centro|aleatorio|uniforme|mancha|mapa.csv]\n"
+           "       [--gamma1 X] [--gamma2 X] [--phi X] [--rho X] [--inicial centro|aleatorio|uniforme|mancha|mapa.csv]\n"
            "       [--salida carpeta] [--sin-inclusion] [--supervivencia paper|nuevas]\n"
            "       [--schedule static|dynamic]%s\n"
            "Hebras OpenMP: variable de entorno OMP_NUM_THREADS.\n",
@@ -58,6 +58,8 @@ int cli_leer(int argc, char **argv, Params *p, Opciones *o, int acepta_diseno)
         else if (strcmp(a, "--semilla") == 0 && entero(v, 0, &n) == 0)  p->semilla = (uint64_t)n;
         else if (strcmp(a, "--gamma1") == 0 && real(v, &x) == 0)        p->gamma1 = x;
         else if (strcmp(a, "--gamma2") == 0 && real(v, &x) == 0)        p->gamma2 = x;
+        else if (strcmp(a, "--phi") == 0 && real(v, &x) == 0)           p->phi = x;
+        else if (strcmp(a, "--rho") == 0 && real(v, &x) == 0)           p->rho = x;
         else if (strcmp(a, "--inicial") == 0)                           o->inicial = v;
         else if (strcmp(a, "--salida") == 0)                            o->salida = v;
         else if (strcmp(a, "--supervivencia") == 0 && strcmp(v, "paper") == 0)  p->supervivencia_paper = 1;
