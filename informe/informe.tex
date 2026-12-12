@@ -284,8 +284,8 @@ hace que dos procesos obtengan lo mismo para la misma celda.
 \begin{equation}
   T^{B}_{\text{año}} = w' + 2(2+inc)\,n\,G + L, \qquad w' = w_{\text{micro}} + w_{\text{disp}} + w_{\text{halo}} .
 \end{equation}
-B conviene si $L$ es grande frente a $w_{\text{halo}}$ (cómputo de $2(2+inc)n$ celdas extra) menos el ahorro en
-$G$. Ambos diseños exigen al menos \emph{halo} filas propias por proceso; si no, el programa avisa y termina.
+Los dos diseños envían la misma cantidad de datos, $(4+2\,inc)\,n$ \emph{doubles} por año, así que B conviene
+sólo si $L$ es grande frente a $w_{\text{halo}}$ (cómputo de hasta $2(2+inc)n$ celdas extra). Ambos diseños exigen al menos \emph{halo} filas propias por proceso; si no, el programa avisa y termina.
 
 \paragraph{Híbrido.} Dentro de cada proceso BSP las reglas usan las hebras OpenMP. Ninguna llamada
 \texttt{bsp\_*} ocurre dentro de una región paralela.

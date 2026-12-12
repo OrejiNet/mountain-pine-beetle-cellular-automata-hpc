@@ -36,7 +36,7 @@ def main():
     ap.add_argument("--bench", default=os.path.join(RAIZ, "resultados", "benchmark"))
     ap.add_argument("--salida", default=os.path.join(RAIZ, "informe", "resultados.tex"))
     ap.add_argument("--mapa-filas", default="60")
-    ap.add_argument("--mapa-anios", default="40")
+    ap.add_argument("--mapa-anios", default="60")
     a = ap.parse_args()
     B = a.bench
     out = []          # tablas

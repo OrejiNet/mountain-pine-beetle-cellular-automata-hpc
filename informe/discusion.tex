@@ -4,7 +4,8 @@
 
 Antes de medir verificamos que el paralelismo no cambia el resultado. Los tests (\texttt{make test},
 \texttt{make test-bsp}) comparan con \texttt{memcmp} la grilla final y las series de la versión secuencial
-contra OpenMP con 1, 4 y 8 hebras (\texttt{static} y \texttt{dynamic}, incluso con más hebras que filas) y contra
+contra OpenMP con 1 y 4 hebras (\texttt{static} y \texttt{dynamic}) y con 8 hebras sobre una grilla de 3 filas
+(más hebras que filas) y contra
 BSP con 1, 2 y 3 procesos, diseños A y B, con y sin inclusión y en modo híbrido $2\times2$. Todas coinciden
 bit a bit. Para asegurarnos de que el test de BSP detecta errores, lo probamos con una mutación: enviando
 una fila de halo menos de lo necesario, el test falla con inclusión (como debe) y pasa sin ella (donde

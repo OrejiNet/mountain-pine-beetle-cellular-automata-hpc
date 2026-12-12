@@ -75,7 +75,19 @@ mpirun --bind-to none -np 4 ./build/simular_bsp --filas 256 --cols 256 --diseno 
 OMP_NUM_THREADS=2 mpirun --bind-to none -x OMP_NUM_THREADS -np 2 ./build/simular_bsp --diseno B   # híbrido 2 × 2
 
 bash scripts/experimentos.sh                                     # todas las mediciones del informe (~35 min)
-.venv/bin/python scripts/graficar.py mapa resultados/final.csv   # y series, escala, ab, desbalance, gl
+```
+
+Regenerar figuras, tablas e informe (sin la máquina en uso durante las mediciones):
+
+```bash
+OMP_NUM_THREADS=4 ./build/simular --filas 60 --cols 60 --anios 60 --inicial centro --salida resultados/mapa60
+B=resultados/benchmark
+for T in claro oscuro; do G=".venv/bin/python scripts/graficar.py --tema $T --salida informe/figuras"
+  $G escala $B/hebras.csv $B/bsp.csv $B/hibrido.csv; $G ab $B/ab.csv; $G desbalance $B/desbalance.csv
+  $G gl $B/gl_p2.json $B/gl_p4.json; $G mapa resultados/mapa60/final.csv; $G series resultados/mapa60/series.csv
+done
+.venv/bin/python scripts/tablas_informe.py        # informe/resultados.tex (mapa 60×60, 60 años por defecto)
+cd informe && latexmk -pdf informe.tex
 ```
 
 Cada corrida escribe `final.csv`, `series.csv` y `resumen.json` en `--salida` (por defecto `resultados/`).
