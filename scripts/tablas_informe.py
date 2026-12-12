@@ -195,7 +195,8 @@ def main():
         for est, e in po["por_estadistica"].items():
             g, ph = e["gamma1"], e["phi"]
             dec = 0 if est == "afectadas" else 3
-            out.append(f"{etiqueta[est]} & {num(e['E_r'])} & {num(e['muestras_efectivas'], 0)} & {num(om[est], dec)} & "
+            out.append(f"{etiqueta[est]} & {num(e['E_r'])} $\\pm$ {num(e.get('E_r_se', 0))} & "
+                       f"{num(e['muestras_efectivas'], 0)} & {num(om[est], dec)} & "
                        f"{num(g['q50'])} [{num(g['q05'])}; {num(g['q95'])}] & "
                        f"{num(ph['q50'])} [{num(ph['q05'])}; {num(ph['q95'])}] \\\\")
             n = nombres[est]
@@ -203,6 +204,9 @@ def main():
             macro(f"CalPhiBajo{n}", num(ph["q05"]))
             macro(f"CalPhiAlto{n}", num(ph["q95"]))
             macro(f"CalEr{n}", num(e["E_r"]))
+        nef = [e["muestras_efectivas"] for e in po["por_estadistica"].values()]
+        macro("CalNefMin", num(min(nef), 0))
+        macro("CalNefMax", num(max(nef), 0))
         out += [r"\bottomrule", r"\end{tabular}}"]
     ruta = os.path.join(Cdir, "simulaciones.log")
     if os.path.exists(ruta):
@@ -224,10 +228,16 @@ def main():
         se = leer(ruta)
         out += ["", r"\newcommand{\TablaSensibilidad}{%", r"\begin{tabular}{rccc}", r"\toprule",
                 r"Años $T$ & \multicolumn{3}{c}{mediana de $\varphi$ según la estadística} \\",
-                r" & celdas afectadas & densidad media & complejidad \\", r"\midrule"]
+                r" & celdas afectadas & densidad media & complejidad \\",
+                r" & \multicolumn{3}{c}{\footnotesize (entre paréntesis, $n_{\text{ef}}$)} \\", r"\midrule"]
         for T in sorted({f["anios"] for f in se}, key=int):
-            v = {f["estadistica"]: num(float(f["phi_q50"])) for f in se if f["anios"] == T}
+            v = {f["estadistica"]: f"{num(float(f['phi_q50']))} ({num(float(f['n_ef']), 0)})"
+                 for f in se if f["anios"] == T}
             out.append(f"{T} & {v['afectadas']} & {v['densidad']} & {v['complejidad']} \\\\")
+        for est, n in (("afectadas", "Afectadas"), ("complejidad", "Complejidad")):
+            v = [float(f["phi_q50"]) for f in se if f["estadistica"] == est]
+            macro(f"Sens{n}Max", num(max(v)))
+            macro(f"Sens{n}Min", num(min(v)))
         out += [r"\bottomrule", r"\end{tabular}}"]
 
     with open(a.salida, "w") as f:

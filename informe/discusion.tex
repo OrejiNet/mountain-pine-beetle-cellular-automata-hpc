@@ -181,22 +181,26 @@ ruido; con el ruido, el número medio de celdas afectadas sube a \CalObsRuidoAfe
 simulación. Usamos un foco de 7 celdas (densidad 0{,}5) en el centroide del patrón observado. Con 30 años el
 modelo no alcanzaba el tamaño observado ni con los parámetros más favorables (a lo más unas 120 celdas), porque
 nuestra vecindad local propaga más lento que las vecindades de interacción del paper. Con una corrida piloto
-elegimos $T = 70$ años: el valor observado de las tres estadísticas queda cerca de la mediana del modelo.
+elegimos $T = 70$ años, con el que las 260 celdas observadas (sin ruido) quedan cerca de la mediana del modelo.
+Esta elección usa los mismos datos con que se calibra, así que todo el posterior que sigue es
+\emph{condicional a $T = 70$}; la tabla~\ref{tab:sensibilidad} muestra cuánto cambia con otros $T$.
 
 \paragraph{Cómputo paralelo.} El programa \texttt{calibrar} corre las \CalSimulaciones{} simulaciones
 (\CalMuestras{} muestras $\times$ \CalReplicas{} réplicas) repartiendo pares (muestra, réplica) entre hebras con
 \texttt{schedule(dynamic)}; la réplica $r$ de la muestra $k$ usa una semilla propia y las sumas se hacen en
 orden, así que el resultado es idéntico con cualquier número de hebras (test). Con 4 hebras tardó
-\CalTiempoMin~minutos. El speedup es \CalSpdos{} con 2 hebras, \CalSpcuatro{} con 4 y \CalSpocho{} con 8: menor que en
-el simulador porque cada simulación de $30\times30$ es muy corta y todo cabe en caché, así que lo que limita es la
-frecuencia del procesador. Lo comprobamos corriendo 4 procesos independientes de una hebra a la vez: cada uno
-tarda \CalLentitud{} veces lo que tarda solo, así que el techo práctico con 4 núcleos es $\approx\CalTecho$, y
-\texttt{calibrar} llega al \CalFraccionTecho\,\% de ese techo.
+\CalTiempoMin~minutos. El speedup es \CalSpdos{} con 2 hebras, \CalSpcuatro{} con 4 y \CalSpocho{} con 8, menor que en
+el simulador. Para ver si el límite está en el código o en la máquina, corrimos 4 procesos independientes de una
+hebra a la vez, sin nada compartido entre ellos: cada uno tarda \CalLentitud{} veces lo que tarda solo. Ese es un
+límite del hardware (frecuencia más baja con todos los núcleos activos, caché L3 compartida o límites de energía
+de WSL2; no medimos cuál pesa más), y deja un techo práctico de $\approx\CalTecho$ con 4 núcleos, del cual
+\texttt{calibrar} alcanza el \CalFraccionTecho\,\%.
 
 \begin{table}[H]
   \centering
-  \caption{Posterior de $(\gamma_1, \varphi)$ con cada estadística ($T = 70$ años). $n_{\text{ef}}$: número
-    efectivo de muestras con peso. Entre corchetes, el intervalo del 5 al 95\,\%.}
+  \caption{Posterior de $(\gamma_1, \varphi)$ con cada estadística, \textbf{condicional a $T = 70$ años}. $E[r]$ con
+    su error estándar Monte Carlo (bootstrap); $n_{\text{ef}}$: número efectivo de muestras con peso. Observado:
+    media de la estadística en las versiones con ruido. Entre corchetes, el intervalo del 5 al 95\,\%.}
   \label{tab:calibracion}
   \small\TablaCalibracion
 \end{table}
@@ -208,24 +212,32 @@ tarda \CalLentitud{} veces lo que tarda solo, así que el techo práctico con 4 
   \label{fig:calibracion}
 \end{figure}
 
-\paragraph{Resultado.} El diagnóstico da $E[r]$ entre \CalErComplejidad{} y \CalErAfectadas, así que el modelo
-sí puede producir los datos observados. Como en el paper, el posterior tiene forma de \emph{cresta}
-(figura~\ref{fig:calibracion}): \textbf{$\gamma_1$ no se puede determinar} con estos datos (el intervalo cubre casi
-todo el prior) y \textbf{$\varphi$ queda acotado}: \CalPhiAfectadas{} con las celdas afectadas, \CalPhiDensidad{} con la
-densidad y \CalPhiComplejidad{} con la complejidad. También como en el paper, las dos primeras estadísticas dan
-rangos de $\varphi$ parecidos y la complejidad lo desplaza. Nuestros valores de $\varphi$ son mayores que el
-$1/3$ de la Tabla~2: con la vecindad local hace falta más supervivencia para propagar lo mismo.
+\paragraph{Resultado.} El diagnóstico $E[r]$ es compatible con 1 dentro de su error Monte Carlo
+(tabla~\ref{tab:calibracion}), así que el modelo sí puede producir los datos observados. Hay que leerlo con
+cuidado: con unas \CalNefMin--\CalNefMax{} muestras efectivas, el posterior y la figura descansan en pocas
+simulaciones. Como en el paper, el posterior tiene forma de \emph{cresta} (figura~\ref{fig:calibracion}):
+\textbf{$\gamma_1$ no se puede determinar} con estos datos (el intervalo cubre casi todo el prior) y, dado
+$T = 70$, \textbf{$\varphi$ queda acotado}: \CalPhiAfectadas{} con las celdas afectadas, \CalPhiDensidad{} con la
+densidad y \CalPhiComplejidad{} con la complejidad. La concordancia con el paper es cualitativa: allí las dos
+primeras estadísticas dan rangos de $\varphi$ que difieren en cerca de un 10\,\%, y la complejidad da uno
+desplazado y \emph{más ancho}; aquí las dos primeras difieren algo más, y la complejidad también desplaza
+$\varphi$, pero con un intervalo \emph{más angosto}. El paper no informa valores numéricos para los datos
+reales, así que no podemos comparar cifras. Nuestros $\varphi$ son mayores que el $1/3$ de la Tabla~2: con la
+vecindad local hace falta más supervivencia para propagar lo mismo.
 
-\paragraph{Sensibilidad a la condición inicial.} La tabla~\ref{tab:sensibilidad} repite la calibración con las
-corridas piloto ($100 \times 10$) para otros $T$. Con las estadísticas de tamaño, $\varphi$ y la edad de la
-infestación se compensan: menos años exigen más supervivencia. La complejidad, que mide la forma y no el tamaño,
-es mucho más estable. La conclusión cualitativa ($\gamma_1$ libre, $\varphi$ acotado) no depende de $T$, pero
-el valor de $\varphi$ sí, y sin conocer la edad de la infestación no se puede fijar mejor.
+\paragraph{Sensibilidad a la edad de la infestación.} La tabla~\ref{tab:sensibilidad} repite la calibración con
+corridas de $1000 \times 10$ para otros $T$ (la de $T = 70$ da los mismos $\varphi$ que la corrida principal, lo
+que sirve de control). Con las estadísticas de tamaño, $\varphi$ y la edad de la infestación se compensan: menos
+años exigen más supervivencia, y entre 50 y 80 años la mediana de $\varphi$ con las celdas afectadas va de
+\SensAfectadasMax{} a \SensAfectadasMin, mucho más que el ancho de su intervalo con $T$ fijo. La complejidad,
+que mide la forma y no el tamaño, varía bastante menos (de \SensComplejidadMax{} a \SensComplejidadMin). La
+conclusión cualitativa ($\gamma_1$ libre, $\varphi$ acotado) no depende de $T$, pero el valor de $\varphi$ sí,
+y sin conocer la edad de la infestación no se puede fijar mejor; tratar $T$ como un tercer parámetro es el
+paso siguiente.
 
 \begin{table}[H]
   \centering
-  \caption{Mediana de $\varphi$ según los años simulados $T$ (corridas piloto de 100 muestras $\times$ 10 réplicas;
-    con tan pocas muestras son aproximadas).}
+  \caption{Mediana posterior de $\varphi$ según los años simulados $T$ (1000 muestras $\times$ 10 réplicas por cada $T$).}
   \label{tab:sensibilidad}
   \TablaSensibilidad
 \end{table}
