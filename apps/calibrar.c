@@ -6,7 +6,7 @@
  * un foco de 7 celdas (centro + 6 vecinas, densidad 0.5). Escribe, por muestra,
  * el promedio sobre réplicas de las tres estadísticas del patrón final
  * (patron.h). Las muestras se reparten entre hebras OpenMP con
- * schedule(dynamic); cada simulación corre en serie. La réplica r de la
+ * schedule(dynamic), una tarea por par (muestra, réplica); cada simulación corre en serie. La réplica r de la
  * muestra k usa la semilla S + k*R + r, así el CSV no depende de las hebras.
  *
  *   calibrar --muestras K --replicas R --anios T --foco FILA,COL [--filas 30 --cols 30]
@@ -123,26 +123,38 @@ int main(int argc, char **argv)
     }
 
     omp_set_max_active_levels(1);    /* las reglas dentro de cada simulación corren en serie */
+    /* Una tarea por par (muestra, réplica): con 1 tarea por muestra las más caras (phi alto)
+     * quedaban al final y las demás hebras esperaban. Cada réplica guarda sus estadísticas y
+     * se suman después en orden de réplica: el CSV no depende de las hebras. */
+    long total = (long)K * R;
+    double *est = malloc((size_t)total * 3 * sizeof *est);
+    if (!est) { fprintf(stderr, "sin memoria\n"); free(m); return 1; }
     int error = 0;
     double t0 = omp_get_wtime();
 #pragma omp parallel for schedule(dynamic)
-    for (int k = 0; k < K; k++) {
+    for (long t = 0; t < total; t++) {
+        int k = (int)(t / R), r = (int)(t % R);
         Params p = base;
         p.gamma1 = m[k].gamma1;
         p.phi = m[k].phi;
-        double sa = 0, sd = 0, sc = 0;   /* sumas en orden de réplica: independiente de las hebras */
-        for (int r = 0; r < R; r++) {
-            int a; double dm, cx;
-            p.semilla = base.semilla + (uint64_t)k * R + r;
-            if (replica(&p, foco_f, foco_c, &a, &dm, &cx)) {
+        p.semilla = base.semilla + (uint64_t)k * R + r;
+        int a; double dm, cx;
+        if (replica(&p, foco_f, foco_c, &a, &dm, &cx)) {
 #pragma omp atomic write
-                error = 1;
-                break;
-            }
-            sa += a; sd += dm; sc += cx;
+            error = 1;
+            continue;
+        }
+        est[3 * t] = a; est[3 * t + 1] = dm; est[3 * t + 2] = cx;
+    }
+    for (int k = 0; k < K; k++) {
+        double sa = 0, sd = 0, sc = 0;
+        for (int r = 0; r < R; r++) {
+            const double *e = est + 3 * ((long)k * R + r);
+            sa += e[0]; sd += e[1]; sc += e[2];
         }
         m[k].afectadas = sa / R; m[k].densidad = sd / R; m[k].complejidad = sc / R;
     }
+    free(est);
     double t = omp_get_wtime() - t0;
     if (error) { fprintf(stderr, "sin memoria\n"); free(m); return 1; }
 

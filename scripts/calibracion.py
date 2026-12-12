@@ -154,6 +154,7 @@ def main():
     ap.add_argument("--realizaciones", type=int, default=10000)
     ap.add_argument("--semilla", type=int, default=20261212)
     ap.add_argument("--figuras", default=os.path.join(RAIZ, "informe", "figuras"))
+    ap.add_argument("--posterior", default=os.path.join(RAIZ, "resultados", "calibracion", "posterior.json"))
     a = ap.parse_args()
 
     with open(a.sim) as f:
@@ -179,7 +180,7 @@ def main():
               f"gamma1 {p['gamma1']['q50']:.3f} [{p['gamma1']['q05']:.3f}, {p['gamma1']['q95']:.3f}]  "
               f"phi {p['phi']['q50']:.3f} [{p['phi']['q05']:.3f}, {p['phi']['q95']:.3f}]")
 
-    ruta = os.path.join(os.path.dirname(a.sim), "posterior.json")
+    ruta = a.posterior
     with open(ruta, "w") as f:
         json.dump(salida, f, indent=2)
     os.makedirs(a.figuras, exist_ok=True)

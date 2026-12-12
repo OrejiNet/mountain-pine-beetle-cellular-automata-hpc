@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--salida", default=os.path.join(RAIZ, "informe", "resultados.tex"))
     ap.add_argument("--mapa-filas", default="60")
     ap.add_argument("--mapa-anios", default="60")
+    ap.add_argument("--calibracion", default=os.path.join(RAIZ, "resultados", "calibracion"))
     a = ap.parse_args()
     B = a.bench
     out = []          # tablas
@@ -173,6 +174,61 @@ def main():
         macro("DesUnifEspera", num(float(u["espera_max"]), 3))
     except KeyError:
         pass
+
+
+    # ---------------------------------------------------------------- calibración
+    Cdir = a.calibracion
+    ruta = os.path.join(Cdir, "posterior.json")
+    if os.path.exists(ruta):
+
+        po = json.load(open(ruta))
+        nombres = {"afectadas": "Afectadas", "densidad": "Densidad", "complejidad": "Complejidad"}
+        macro("CalMuestras", str(po["muestras"]))
+        ob = po["observado_sin_ruido"]
+        macro("CalObsAfectadas", str(int(ob["afectadas"])))
+        om = po["observado_media"]
+        macro("CalObsRuidoAfectadas", num(om["afectadas"], 0))
+        out += ["", r"\newcommand{\TablaCalibracion}{%", r"\begin{tabular}{lrrrcc}", r"\toprule",
+                r"Estadística & $E[r]$ & $n_{\text{ef}}$ & Observado & $\gamma_1$ (mediana, 90\,\%) & $\varphi$ (mediana, 90\,\%) \\",
+                r"\midrule"]
+        etiqueta = {"afectadas": "celdas afectadas", "densidad": "densidad media", "complejidad": "complejidad"}
+        for est, e in po["por_estadistica"].items():
+            g, ph = e["gamma1"], e["phi"]
+            dec = 0 if est == "afectadas" else 3
+            out.append(f"{etiqueta[est]} & {num(e['E_r'])} & {num(e['muestras_efectivas'], 0)} & {num(om[est], dec)} & "
+                       f"{num(g['q50'])} [{num(g['q05'])}; {num(g['q95'])}] & "
+                       f"{num(ph['q50'])} [{num(ph['q05'])}; {num(ph['q95'])}] \\\\")
+            n = nombres[est]
+            macro(f"CalPhi{n}", num(ph["q50"]))
+            macro(f"CalPhiBajo{n}", num(ph["q05"]))
+            macro(f"CalPhiAlto{n}", num(ph["q95"]))
+            macro(f"CalEr{n}", num(e["E_r"]))
+        out += [r"\bottomrule", r"\end{tabular}}"]
+    ruta = os.path.join(Cdir, "simulaciones.log")
+    if os.path.exists(ruta):
+        m = re.search(r"t_total=([\d.]+) hebras=(\d+) muestras=(\d+) replicas=(\d+)", open(ruta).read())
+        macro("CalTiempoMin", num(float(m.group(1)) / 60, 0))
+        macro("CalReplicas", m.group(4))
+        macro("CalSimulaciones", f"{int(m.group(3)) * int(m.group(4)):,}".replace(",", "\\,"))
+    ruta = os.path.join(Cdir, "escalamiento.csv")
+    if os.path.exists(ruta):
+        esc = {int(f["hebras"]): float(f["tiempo_s"]) for f in leer(ruta)}
+        for h, n in ((2, "dos"), (4, "cuatro"), (8, "ocho")):
+            macro(f"CalSp{n}", num(esc[1] / esc[h]))
+        tec = [float(f["tiempo_s"]) for f in leer(os.path.join(Cdir, "techo_hardware.csv"))]
+        macro("CalLentitud", num(tec[1] / tec[0]))
+        macro("CalTecho", num(4 * tec[0] / tec[1], 1))
+        macro("CalFraccionTecho", num(100 * (esc[1] / esc[4]) / (4 * tec[0] / tec[1]), 0))
+    ruta = os.path.join(Cdir, "sensibilidad_T.csv")
+    if os.path.exists(ruta):
+        se = leer(ruta)
+        out += ["", r"\newcommand{\TablaSensibilidad}{%", r"\begin{tabular}{rccc}", r"\toprule",
+                r"Años $T$ & \multicolumn{3}{c}{mediana de $\varphi$ según la estadística} \\",
+                r" & celdas afectadas & densidad media & complejidad \\", r"\midrule"]
+        for T in sorted({f["anios"] for f in se}, key=int):
+            v = {f["estadistica"]: num(float(f["phi_q50"])) for f in se if f["anios"] == T}
+            out.append(f"{T} & {v['afectadas']} & {v['densidad']} & {v['complejidad']} \\\\")
+        out += [r"\bottomrule", r"\end{tabular}}"]
 
     with open(a.salida, "w") as f:
         cabecera = ["% Generado por scripts/tablas_informe.py — no editar a mano.", ""]

@@ -107,7 +107,10 @@ cualquier número de hebras y procesos, lo que verificamos con tests automático
 diseños BSP: A (halo angosto, dos superpasos por año) y B (halo ancho, un superpaso por año con
 cómputo redundante). En la máquina de prueba (4 núcleos físicos) alcanzamos un speedup de
 \SpOMPcuatro{} con 4 hebras OpenMP y de \SpBSPcuatro{} con 4 procesos BSP; medimos
-$G = \GsendCuatroNs$~ns por \emph{double} y $L = \LsendCuatroUs$~\textmu s con $p=4$.
+$G = \GsendCuatroNs$~ns por \emph{double} y $L = \LsendCuatroUs$~\textmu s con $p=4$. Por último,
+calibramos dos parámetros de dispersión contra el patrón real de la figura~26 del paper con el mismo problema
+inverso estocástico que sus autores, corriendo \CalSimulaciones{} simulaciones en paralelo: como en el paper,
+$\gamma_1$ no queda determinado por los datos y $\varphi$ sí.
 
 % ------------------------------------------------------------------ introducción
 \section{Introducción}
@@ -127,8 +130,9 @@ laboratorio son:
 \begin{enumerate}
   \item implementar el modelo de forma correcta y reproducible;
   \item paralelizarlo con OpenMP y con BSP (BSPonMPI), por separado y de forma híbrida;
-  \item comparar dos diseños BSP con el modelo de costo $w + hG + L$~\cite{valiant1990}; y
-  \item medir el escalamiento, los parámetros $G$ y $L$ de la máquina y el efecto del desbalance de carga.
+  \item comparar dos diseños BSP con el modelo de costo $w + hG + L$~\cite{valiant1990};
+  \item medir el escalamiento, los parámetros $G$ y $L$ de la máquina y el efecto del desbalance de carga; y
+  \item calibrar parámetros del modelo contra datos reales, como en el paper.
 \end{enumerate}
 
 % ------------------------------------------------------------------ modelo

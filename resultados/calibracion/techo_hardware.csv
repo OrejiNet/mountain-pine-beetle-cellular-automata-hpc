@@ -1,0 +1,3 @@
+prueba,tiempo_s
+1 proceso solo (25 muestras x 10 replicas),12.239442
+4 procesos simultaneos (cada uno 25 x 10; maximo),16.754193
