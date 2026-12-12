@@ -402,8 +402,7 @@ static const Test TESTS[] = {
     {"mas_hebras_que_filas",    "3 filas con 8 hebras da lo mismo que con 1", t_mas_hebras_que_filas},
     {"grillas_degeneradas",     "grillas 1x1, 1x7 y 7x1 corren sin salirse del arreglo", t_grillas_degeneradas},
     {"foco_se_expande",         "desde un foco central, la infestación se expande", t_foco_se_expande},
-    {"reparto_filas",           "el reparto BSP cubre todas las filas sin huecos ni solapes", NULL},
-    {"bsp_igual_secuencial",    "con 2 y 3 procesadores (diseños A y B) se obtiene lo mismo", NULL},
+    /* reparto_filas y bsp_igual_secuencial están en tests/test_bsp.c (make test-bsp) */
 };
 
 int main(void)

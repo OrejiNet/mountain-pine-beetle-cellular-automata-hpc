@@ -27,7 +27,7 @@ BUILD  = build
 COMUN  = params grilla hexgrid rng reglas simulacion inicial io cli
 OBJS   = $(COMUN:%=$(BUILD)/%.o)
 
-.PHONY: all bsp hola-bsp test asan clean
+.PHONY: all bsp hola-bsp test test-bsp asan clean
 
 all: $(BUILD)/simular $(BUILD)/test_modelo
 
@@ -55,8 +55,25 @@ hola-bsp: | $(BUILD)
 	$(MPICC) $(BSP_INC) $(CFLAGS) -c tests/hola_bsp.c -o $(BUILD)/hola_bsp.o
 	$(MPICXX) -fopenmp $(BUILD)/hola_bsp.o -o $(BUILD)/hola_bsp $(BSP_LIB) $(LDLIBS)
 
-$(BUILD)/simular_bsp: apps/simular_bsp.c $(OBJS_BSP)
-	$(MPICC) $(CPPFLAGS) $(BSP_INC) $(CFLAGS) $^ -o $@ $(BSP_LIB) $(LDLIBS)
+$(BUILD)/bsp_app_%.o: apps/%.c include/*.h | $(BUILD)
+	$(MPICC) $(CPPFLAGS) $(BSP_INC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/bsp_test_%.o: tests/%.c include/*.h | $(BUILD)
+	$(MPICC) $(CPPFLAGS) $(BSP_INC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/simular_bsp: $(BUILD)/bsp_app_simular_bsp.o $(OBJS_BSP)
+	$(MPICXX) $(CFLAGS) $^ -o $@ $(BSP_LIB) $(LDLIBS)
+
+$(BUILD)/test_bsp: $(BUILD)/bsp_test_test_bsp.o $(OBJS_BSP)
+	$(MPICXX) $(CFLAGS) $^ -o $@ $(BSP_LIB) $(LDLIBS)
+
+# Tests BSP: con 1, 2 y 3 procesadores, y en modo híbrido (2 procesos x 2 hebras).
+MPIRUN ?= mpirun --bind-to none
+test-bsp: $(BUILD)/test_bsp
+	OMP_NUM_THREADS=1 $(MPIRUN) -np 1 ./$(BUILD)/test_bsp
+	OMP_NUM_THREADS=1 $(MPIRUN) -np 2 ./$(BUILD)/test_bsp
+	OMP_NUM_THREADS=1 $(MPIRUN) -np 3 ./$(BUILD)/test_bsp
+	OMP_NUM_THREADS=2 $(MPIRUN) -x OMP_NUM_THREADS -np 2 ./$(BUILD)/test_bsp
 
 test: $(BUILD)/test_modelo $(BUILD)/simular
 	./$(BUILD)/test_modelo
