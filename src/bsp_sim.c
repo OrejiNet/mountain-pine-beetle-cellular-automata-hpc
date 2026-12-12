@@ -131,7 +131,9 @@ static void anio_B(Local *L, int a)
     t0 = bsp_time();
     microescala(&L->P, p, a, L->ini, 0, total);
     double t1 = bsp_time();
-    inclusion(&L->P, &L->I, p, a, L->ini, 1, total - 1);
+    /* La emisión en [h-1, h+n+1) lee I una fila más afuera: [h-2, h+n+2).
+     * Con inclusión (h = 3) eso lee P hasta la fila 0; sin ella (h = 2) I = 1 sin leer P. */
+    inclusion(&L->P, &L->I, p, a, L->ini, h - 2, h + n + 2);
     emision(&L->P, &L->I, &L->E, &L->S, p, L->ini, h - 1, h + n + 1);
     double t2 = bsp_time();
     actualizacion(&L->P, &L->I, &L->E, &L->S, &L->Pn, p, a, L->ini);
