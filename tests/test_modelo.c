@@ -374,6 +374,16 @@ static int t_foco_se_expande(void)
     return 1;
 }
 
+static int t_rng_base_igual(void)
+{
+    for (int k = 0; k < 1000; k++) {
+        uint64_t base = rng_base(99, k % 5, k);
+        for (int f = 0; f < 20; f++)
+            CHECK(uniforme_desde(base, f) == uniforme(99, k % 5, k, f));
+    }
+    return 1;
+}
+
 static const Test TESTS[] = {
     {"params_por_defecto_validos", "los valores de la Tabla 2 pasan la validación", t_params_por_defecto_validos},
     {"params_invalidos",        "phi+rho > 1, gamma fuera de [0,1] y N chico se rechazan", t_params_invalidos},
@@ -381,6 +391,7 @@ static const Test TESTS[] = {
     {"paridad_hex",             "vecinos de columnas par e impar del mapa (impares bajadas media celda)", t_paridad_hex},
     {"vecindad_simetrica",      "si A es vecino de B, B es vecino de A", t_vecindad_simetrica},
     {"rng_reproducible",        "uniforme() da lo mismo con los mismos argumentos y cae en [0, 1)", t_rng_reproducible},
+    {"rng_base_igual",          "rng_base + uniforme_desde da lo mismo que uniforme", t_rng_base_igual},
     {"grilla_vacia",            "sin escarabajos al inicio, no aparecen escarabajos", t_grilla_vacia},
     {"conservacion",            "sin pérdidas ni sorteos, la dispersión conserva la masa", t_conservacion},
     {"emision_foco",            "celda aislada 0.7: E = 0.48, S = 0.8*0.48/7", t_emision_foco},
