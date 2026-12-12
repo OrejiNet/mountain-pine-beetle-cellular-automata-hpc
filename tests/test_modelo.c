@@ -384,6 +384,31 @@ static int t_rng_base_igual(void)
     return 1;
 }
 
+static int t_inicial_mancha(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 60; p.cols = 60;
+    Grilla g;
+    CHECK(grilla_crear(&g, 60, 60, 1) == 0);
+    CHECK(inicial_aplicar(&g, &p, "mancha", 0) == 0);
+    int dentro = 0;
+    for (int k = 0; k < 60; k++)
+        for (int c = 0; c < 60; c++) {
+            double v = g.v[IDX(&g, k + 1, c + 1)];
+            double dk = k - 30, dc = c - 30;
+            int en_disco = dk * dk + dc * dc <= 10.0 * 10.0;   /* radio = filas/6 */
+            if (en_disco) {
+                CHECK(v >= 0.2 && v <= 0.8);
+                dentro++;
+            } else {
+                CHECK(v == 0.0);
+            }
+        }
+    CHECK(dentro > 300);
+    grilla_liberar(&g);
+    return 1;
+}
+
 static const Test TESTS[] = {
     {"params_por_defecto_validos", "los valores de la Tabla 2 pasan la validación", t_params_por_defecto_validos},
     {"params_invalidos",        "phi+rho > 1, gamma fuera de [0,1] y N chico se rechazan", t_params_invalidos},
@@ -398,6 +423,7 @@ static const Test TESTS[] = {
     {"densidades_en_rango",     "todas las densidades quedan en [0, 1]", t_densidades_en_rango},
     {"inclusion_aislada",       "celda aislada 0.6: p_I = 0.3; auxiliares siempre incluidas", t_inclusion_aislada},
     {"equilibrio_logistico",    "sólo la microescala: una celda tiende a 1 - d/b = 0.8", t_equilibrio_logistico},
+    {"inicial_mancha",          "mancha: disco central de radio filas/6 con densidades en [0.2, 0.8]", t_inicial_mancha},
     {"openmp_igual_secuencial", "con 1 y con 4 hebras (static y dynamic) el resultado es idéntico", t_openmp_igual_secuencial},
     {"mas_hebras_que_filas",    "3 filas con 8 hebras da lo mismo que con 1", t_mas_hebras_que_filas},
     {"grillas_degeneradas",     "grillas 1x1, 1x7 y 7x1 corren sin salirse del arreglo", t_grillas_degeneradas},

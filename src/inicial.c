@@ -19,7 +19,7 @@ static int desde_csv(Grilla *G, const Params *p, const char *ruta, int fila_glob
 {
     FILE *f = fopen(ruta, "r");
     if (!f) {
-        fprintf(stderr, "inicial: no se pudo abrir '%s' (ni es centro|aleatorio|uniforme)\n", ruta);
+        fprintf(stderr, "inicial: no se pudo abrir '%s' (ni es centro|aleatorio|uniforme|mancha)\n", ruta);
         return -1;
     }
     size_t cap = (size_t)p->cols * 32 + 1024;
@@ -75,6 +75,20 @@ int inicial_aplicar(Grilla *G, const Params *p, const char *tipo, int fila_globa
         for (int f = 0; f < NUM_FOCOS; f++) {
             int64_t celda = (int64_t)(uniforme(p->semilla, ANIO_INICIAL, f, 1) * total);
             poner(G, fila_global0, (int)(celda / p->cols), (int)(celda % p->cols), 1.0);
+        }
+    } else if (strcmp(tipo, "mancha") == 0) {
+        /* disco centrado en (filas/2, cols/2) de radio filas/6: carga concentrada */
+        double r = p->filas / 6.0, ci = p->filas / 2, cc = p->cols / 2;
+        for (int k = 0; k < G->filas; k++) {
+            int fg = fila_global0 + k;
+            for (int c = 0; c < p->cols; c++) {
+                double di = fg - ci, dc = c - cc;
+                if (di * di + dc * dc <= r * r) {
+                    int64_t celda = (int64_t)fg * p->cols + c;
+                    G->v[IDX(G, k + G->halo, c + 1)] =
+                        0.2 + 0.6 * uniforme(p->semilla, ANIO_INICIAL, celda, 0);
+                }
+            }
         }
     } else if (strcmp(tipo, "uniforme") == 0) {
         for (int k = 0; k < G->filas; k++) {

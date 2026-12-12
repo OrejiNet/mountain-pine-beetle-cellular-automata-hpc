@@ -4,6 +4,8 @@
  * Las reglas no definen la densidad inicial: la elegimos nosotros.
  *   "centro"    un foco: la celda (filas/2, cols/2) con densidad 1
  *   "aleatorio" 5 focos con densidad 1 en celdas al azar (reproducibles con la semilla)
+ *   "mancha"    disco central de radio filas/6 con densidades en [0.2, 0.8]
+ *               (carga concentrada, para el experimento de desbalance)
  *   "uniforme"  todo el bosque ocupado, densidades al azar en [0.2, 0.8]
  *               (carga pareja, para medir rendimiento)
  *   otra cosa   ruta a un CSV con p->filas líneas de p->cols valores en [0, 1]
