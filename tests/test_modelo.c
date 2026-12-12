@@ -10,6 +10,7 @@
 
 #include "params.h"
 #include "grilla.h"
+#include "hexgrid.h"
 
 #define CHECK(cond)                                                             \
     do {                                                                        \
@@ -67,11 +68,58 @@ static int t_grilla_crear_ceros(void)
     return 1;
 }
 
+/* --------------------------------------------------------------- hexgrid */
+
+/* ¿(ni, nj) (con relleno) está entre los 6 vecinos de (i, j)? */
+static int es_vecino(int i, int j, int ni, int nj)
+{
+    const int (*t)[2] = vecinos_de(j);
+    for (int k = 0; k < 6; k++)
+        if (i + t[k][0] == ni && j + t[k][1] == nj)
+            return 1;
+    return 0;
+}
+
+static int t_paridad_hex(void)
+{
+    /* Coordenadas del MAPA (fila, col); con relleno son (fila+1, col+1). */
+    static const int par[6][2]   = {{1, 2}, {3, 2}, {1, 1}, {2, 1}, {1, 3}, {2, 3}};
+    static const int impar[6][2] = {{1, 3}, {3, 3}, {2, 2}, {3, 2}, {2, 4}, {3, 4}};
+    for (int k = 0; k < 6; k++) {
+        CHECK(es_vecino(2 + 1, 2 + 1, par[k][0] + 1, par[k][1] + 1));
+        CHECK(es_vecino(2 + 1, 3 + 1, impar[k][0] + 1, impar[k][1] + 1));
+    }
+    /* suma_vecinos suma exactamente esas 6 celdas */
+    Grilla g;
+    CHECK(grilla_crear(&g, 6, 6, 1) == 0);
+    for (int k = 0; k < 6; k++)
+        g.v[IDX(&g, impar[k][0] + 1, impar[k][1] + 1)] = 1.0 + k;
+    g.v[IDX(&g, 2 + 1, 3 + 1)] = 100.0;   /* la celda misma no cuenta */
+    CHECK(suma_vecinos(g.v, g.ancho, 3, 4) == 21.0);
+    grilla_liberar(&g);
+    return 1;
+}
+
+static int t_vecindad_simetrica(void)
+{
+    for (int i = 2; i <= 7; i++)
+        for (int j = 2; j <= 7; j++) {
+            const int (*t)[2] = vecinos_de(j);
+            for (int k = 0; k < 6; k++) {
+                int ni = i + t[k][0], nj = j + t[k][1];
+                CHECK(!(ni == i && nj == j));
+                CHECK(es_vecino(ni, nj, i, j));
+            }
+        }
+    return 1;
+}
+
 static const Test TESTS[] = {
     {"params_por_defecto_validos", "los valores de la Tabla 2 pasan la validación", t_params_por_defecto_validos},
     {"params_invalidos",        "phi+rho > 1, gamma fuera de [0,1] y N chico se rechazan", t_params_invalidos},
     {"grilla_crear_ceros",      "la grilla con halo se reserva en 0 con el ancho correcto", t_grilla_crear_ceros},
-    {"vecindad_simetrica",      "si A es vecino de B, B es vecino de A", NULL},
+    {"paridad_hex",             "vecinos de columnas par e impar del mapa (impares bajadas media celda)", t_paridad_hex},
+    {"vecindad_simetrica",      "si A es vecino de B, B es vecino de A", t_vecindad_simetrica},
     {"rng_reproducible",        "uniforme() da lo mismo con los mismos argumentos y cae en [0, 1)", NULL},
     {"grilla_vacia",            "sin escarabajos al inicio, no aparecen escarabajos", NULL},
     {"densidades_en_rango",     "todas las densidades quedan en [0, 1]", NULL},
