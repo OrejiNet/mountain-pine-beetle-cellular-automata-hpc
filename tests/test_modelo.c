@@ -13,6 +13,12 @@
 #include "hexgrid.h"
 #include "rng.h"
 #include "reglas.h"
+#include "simulacion.h"
+#include "inicial.h"
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 #define CHECK(cond)                                                             \
     do {                                                                        \
@@ -286,6 +292,88 @@ static int t_inclusion_aislada(void)
     return 1;
 }
 
+/* ------------------------------------------------------------ simulación */
+
+/* Corre una simulación completa con `hebras` hebras; deja el estado final en G. */
+static int correr(const Params *p, const char *tipo, int hebras, Grilla *G, Resultado *r)
+{
+#ifdef _OPENMP
+    omp_set_num_threads(hebras);
+#else
+    (void)hebras;
+#endif
+    if (grilla_crear(G, p->filas, p->cols, halo_necesario(p, 'S')) != 0)
+        return -1;
+    if (inicial_aplicar(G, p, tipo, 0) != 0)
+        return -1;
+    return simular(p, G, r);
+}
+
+static int iguales(const Params *p, const char *tipo, int h1, int h2)
+{
+    Grilla a, b;
+    Resultado ra, rb;
+    CHECK(correr(p, tipo, h1, &a, &ra) == 0);
+    CHECK(correr(p, tipo, h2, &b, &rb) == 0);
+    size_t total = (size_t)(a.filas + 2 * a.halo) * a.ancho;
+    CHECK(memcmp(a.v, b.v, total * sizeof(double)) == 0);
+    CHECK(memcmp(ra.poblacion, rb.poblacion, (p->anios + 1) * sizeof(double)) == 0);
+    CHECK(memcmp(ra.infestadas, rb.infestadas, (p->anios + 1) * sizeof(int)) == 0);
+    grilla_liberar(&a); grilla_liberar(&b);
+    resultado_liberar(&ra); resultado_liberar(&rb);
+    return 1;
+}
+
+static int t_openmp_igual_secuencial(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 40; p.cols = 40; p.anios = 10;
+    CHECK(iguales(&p, "uniforme", 1, 4));
+    p.schedule_dinamico = 1;
+    CHECK(iguales(&p, "uniforme", 1, 4));
+    return 1;
+}
+
+static int t_mas_hebras_que_filas(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 3; p.cols = 50; p.anios = 5;
+    CHECK(iguales(&p, "uniforme", 1, 8));
+    return 1;
+}
+
+static int t_grillas_degeneradas(void)
+{
+    static const int dims[3][2] = {{1, 1}, {1, 7}, {7, 1}};
+    for (int k = 0; k < 3; k++) {
+        Params p = PARAMS_POR_DEFECTO;
+        p.filas = dims[k][0]; p.cols = dims[k][1]; p.anios = 5;
+        Grilla g;
+        Resultado r;
+        CHECK(correr(&p, "centro", 2, &g, &r) == 0);
+        CHECK(r.infestadas[0] == 1);
+        grilla_liberar(&g);
+        resultado_liberar(&r);
+    }
+    return 1;
+}
+
+static int t_foco_se_expande(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 30; p.cols = 30; p.anios = 15;
+    Grilla g;
+    Resultado r;
+    CHECK(correr(&p, "centro", 2, &g, &r) == 0);
+    fprintf(stderr, "    infestadas: año 0 = %d, año 15 = %d\n", r.infestadas[0], r.infestadas[15]);
+    CHECK(r.infestadas[0] == 1);
+    CHECK(r.infestadas[15] > 1);
+    CHECK(r.poblacion[0] == 1.0);
+    grilla_liberar(&g);
+    resultado_liberar(&r);
+    return 1;
+}
+
 static const Test TESTS[] = {
     {"params_por_defecto_validos", "los valores de la Tabla 2 pasan la validación", t_params_por_defecto_validos},
     {"params_invalidos",        "phi+rho > 1, gamma fuera de [0,1] y N chico se rechazan", t_params_invalidos},
@@ -299,7 +387,10 @@ static const Test TESTS[] = {
     {"densidades_en_rango",     "todas las densidades quedan en [0, 1]", t_densidades_en_rango},
     {"inclusion_aislada",       "celda aislada 0.6: p_I = 0.3; auxiliares siempre incluidas", t_inclusion_aislada},
     {"equilibrio_logistico",    "sólo la microescala: una celda tiende a 1 - d/b = 0.8", t_equilibrio_logistico},
-    {"openmp_igual_secuencial", "con 1 y con k hebras el resultado es idéntico", NULL},
+    {"openmp_igual_secuencial", "con 1 y con 4 hebras (static y dynamic) el resultado es idéntico", t_openmp_igual_secuencial},
+    {"mas_hebras_que_filas",    "3 filas con 8 hebras da lo mismo que con 1", t_mas_hebras_que_filas},
+    {"grillas_degeneradas",     "grillas 1x1, 1x7 y 7x1 corren sin salirse del arreglo", t_grillas_degeneradas},
+    {"foco_se_expande",         "desde un foco central, la infestación se expande", t_foco_se_expande},
     {"reparto_filas",           "el reparto BSP cubre todas las filas sin huecos ni solapes", NULL},
     {"bsp_igual_secuencial",    "con 2 y 3 procesadores (diseños A y B) se obtiene lo mismo", NULL},
 };
