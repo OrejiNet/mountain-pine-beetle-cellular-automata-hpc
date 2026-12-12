@@ -11,7 +11,7 @@ Uso:
 
 Cada tipo escribe <salida>/<tipo>.pdf (para LaTeX) y <tipo>.png (para la presentación).
 Opciones: --salida carpeta (por defecto informe/figuras), --nombre para cambiar el nombre base,
---titulo para el mapa.
+--titulo, y --tema oscuro para la presentación (fondo índigo; agrega "_oscuro" al nombre).
 """
 
 import argparse
@@ -33,12 +33,27 @@ TEXTO, TEXTO2, GRILLA = "#191919", "#666666", "#e6e6e6"
 SECUENCIAL = ["#f4f4f4", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 NUCLEOS_FISICOS = 4
 
-plt.rcParams.update({
-    "font.size": 10, "axes.edgecolor": TEXTO2, "axes.labelcolor": TEXTO, "xtick.color": TEXTO2,
-    "ytick.color": TEXTO2, "axes.grid": True, "grid.color": GRILLA, "grid.linewidth": 0.8,
-    "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False,
-    "lines.linewidth": 2, "lines.markersize": 6, "savefig.bbox": "tight", "savefig.dpi": 200,
-})
+# Tema oscuro (presentación): los mismos tonos escalonados para fondo oscuro.
+OSCURO = {"fondo": "#221a3d", "serie": ["#338ced", "#e76624", "#00a888", "#d28e05"],
+          "texto": "#f6ece6", "texto2": "#cdbcd9", "grilla": "#3a2d5c",
+          "secuencial": ["#2b2150", "#0e3d7e", "#1757ac", "#2370cd", "#338ced", "#6aabf1", "#9dc8f7", "#cce3fd"]}
+
+
+def aplicar_tema(oscuro):
+    global SERIE, TEXTO, TEXTO2, GRILLA, SECUENCIAL
+    fondo = "white"
+    if oscuro:
+        SERIE, TEXTO, TEXTO2, GRILLA = OSCURO["serie"], OSCURO["texto"], OSCURO["texto2"], OSCURO["grilla"]
+        SECUENCIAL = OSCURO["secuencial"]
+        fondo = OSCURO["fondo"]
+    plt.rcParams.update({
+        "font.size": 10, "axes.edgecolor": TEXTO2, "axes.labelcolor": TEXTO, "xtick.color": TEXTO2,
+        "ytick.color": TEXTO2, "axes.grid": True, "grid.color": GRILLA, "grid.linewidth": 0.8,
+        "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False,
+        "lines.linewidth": 2, "lines.markersize": 6, "savefig.bbox": "tight", "savefig.dpi": 200,
+        "figure.facecolor": fondo, "axes.facecolor": fondo, "savefig.facecolor": fondo,
+        "text.color": TEXTO, "axes.titlecolor": TEXTO, "legend.labelcolor": TEXTO,
+    })
 
 
 def leer_csv(ruta):
@@ -127,10 +142,13 @@ def graficar_escala(archivos, salida, nombre, titulo):
         color = SERIE[k % 4]
         estilo = dict(color=color, marker="o", label=nombres.get(modo, modo))
         if modo == "hibrido":
+            # las configuraciones p×h usan los mismos núcleos: se separan un poco en x para verlas
             estilo.update(linestyle="none", marker="s")
+            desp = np.linspace(-0.3, 0.3, len(nuc)) if len(nuc) > 1 else [0.0]
+            nuc = [x + dx for x, dx in zip(nuc, desp)]
             for x, y, fila in zip(nuc, sp, d):
                 a1.annotate(f"{fila['procesadores']}×{fila['hebras']}", (x, y), textcoords="offset points",
-                            xytext=(6, -3), fontsize=8, color=TEXTO2)
+                            xytext=(0, -14), ha="center", fontsize=8, color=TEXTO2)
         a1.plot(nuc, sp, **estilo)
         a2.plot(nuc, ef, **estilo)
     xs = np.arange(1, maximo + 1)
@@ -139,7 +157,7 @@ def graficar_escala(archivos, salida, nombre, titulo):
         a.axvline(NUCLEOS_FISICOS, color=TEXTO2, linewidth=0.8, linestyle=":")
         a.set_xlabel("núcleos usados (procesos × hebras)")
         a.set_xticks(sorted({1, 2, 4, maximo}))
-    a1.text(NUCLEOS_FISICOS + 0.1, 0.4, "4 núcleos físicos", color=TEXTO2, fontsize=8)
+    a1.text(NUCLEOS_FISICOS + 0.1, 0.4, "4 núcleos\nfísicos", color=TEXTO2, fontsize=8)
     a1.set(ylabel="speedup  T₁ / Tₚ", title="Speedup")
     a2.set(ylabel="eficiencia  speedup / núcleos", title="Eficiencia", ylim=(0, 1.15))
     a1.legend(loc="upper left", fontsize=8)
@@ -233,9 +251,14 @@ def main():
     ap.add_argument("--salida", default="informe/figuras")
     ap.add_argument("--nombre", default=None)
     ap.add_argument("--titulo", default=None)
+    ap.add_argument("--tema", choices=["claro", "oscuro"], default="claro")
     args = ap.parse_args()
+    aplicar_tema(args.tema == "oscuro")
+    nombre = args.nombre or args.tipo
+    if args.tema == "oscuro":
+        nombre += "_oscuro"
     f = globals()[f"graficar_{args.tipo}"]
-    f(args.archivos, args.salida, args.nombre or args.tipo, args.titulo)
+    f(args.archivos, args.salida, nombre, args.titulo)
 
 
 if __name__ == "__main__":
