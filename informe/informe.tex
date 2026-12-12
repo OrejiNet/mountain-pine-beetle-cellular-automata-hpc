@@ -305,13 +305,18 @@ sólo si $L$ es grande frente a $w_{\text{halo}}$ (cómputo de hasta $2(2+inc)n$
     al azar en $[0{,}2;\,0{,}8]$ (carga pareja), inclusión activada, semilla fija.
   \item \textbf{Repeticiones:} una corrida de calentamiento descartada y la mediana de 5 corridas. El tiempo es el
     del bucle de años (\texttt{omp\_get\_wtime} / \texttt{bsp\_time}), sin E/S.
-  \item \textbf{Speedup} respecto a la versión secuencial con 1 hebra y la misma configuración del modelo;
-    \textbf{eficiencia} = speedup / núcleos usados.
-  \item \textbf{Afinidad:} OpenMP con \texttt{OMP\_PLACES=cores OMP\_PROC\_BIND=close}; BSP con
+  \item \textbf{Speedup} respecto a la versión secuencial con 1 hebra y la misma configuración del modelo, usando
+    como base la mediana de todas las corridas secuenciales de la campaña (ver la variación entre corridas en la
+    sección~\ref{sec:escala}); \textbf{eficiencia} = speedup / núcleos usados.
+  \item \textbf{Afinidad:} OpenMP con un lugar por núcleo físico, dejando al final el núcleo 0 (que en WSL2 atiende
+    al sistema), y \texttt{OMP\_PROC\_BIND=close}; BSP con
     \texttt{mpirun --bind-to none} y sin \texttt{OMP\_PROC\_BIND} (así OpenMPI no amontona las hebras de un
     proceso en un núcleo).
   \item \textbf{Límite:} $p \times \text{hebras} \le 4$ núcleos físicos. Con 8 hebras se usa
     \emph{hyperthreading} y se reporta aparte.
+  \item \textbf{Calibración:} grilla de $30\times30$, \CalMuestras{} muestras de $(\gamma_1,\varphi)$ $\times$
+    \CalReplicas{} réplicas, 70 años, con el programa \texttt{calibrar} (OpenMP sobre las simulaciones); todo se
+    reproduce con \texttt{scripts/calibracion.sh} (sección~\ref{sec:calibracion}).
 \end{itemize}
 
 \paragraph{Una base secuencial honesta.} En las primeras mediciones, dos hebras en el \emph{mismo} núcleo físico
