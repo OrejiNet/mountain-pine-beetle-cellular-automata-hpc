@@ -3,7 +3,6 @@
 #include "reglas.h"
 #include "hexgrid.h"
 #include "rng.h"
-#include "pendiente.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -63,12 +62,89 @@ void microescala(Grilla *P, const Params *p, int anio, int fila_global0, int i0,
 
 void inclusion(const Grilla *P, Grilla *I, const Params *p, int anio, int fila_global0,
                int i0, int i1)
-{ PENDIENTE("inclusion"); }
+{
+    #pragma omp parallel for schedule(static)
+    for (int i = i0; i < i1; i++) {
+        int fg = fila_global(P, fila_global0, i);
+        int mapa = dentro_mapa(p, fg);
+        for (int j = 0; j <= P->cols + 1; j++) {
+            size_t x = IDX(P, i, j);
+            if (!p->inclusion || !mapa || j == 0 || j == P->cols + 1) {
+                I->v[x] = 1.0;
+                continue;
+            }
+            const int (*t)[2] = vecinos_de(j);
+            double px = P->v[x], dmax = 0.0;
+            int w = px > 0.0;
+            for (int k = 0; k < 6; k++) {
+                double pk = P->v[IDX(P, i + t[k][0], j + t[k][1])];
+                w += pk > 0.0;
+                double dif = fabs(px - pk);
+                if (dif > dmax)
+                    dmax = dif;
+            }
+            double pI = (double)w / (1.0 + w) * dmax;
+            int64_t celda = (int64_t)fg * p->cols + (j - 1);
+            I->v[x] = uniforme(p->semilla, anio, celda, FLUJO_INCLUSION(p)) < pI ? 1.0 : 0.0;
+        }
+    }
+}
 
 void emision(const Grilla *P, const Grilla *I, Grilla *E, Grilla *S, const Params *p,
              int fila_global0, int i0, int i1)
-{ PENDIENTE("emision (regla 2)"); }
+{
+    #pragma omp parallel for schedule(static)
+    for (int i = i0; i < i1; i++) {
+        int mapa = dentro_mapa(p, fila_global(P, fila_global0, i));
+        for (int j = 1; j <= P->cols; j++) {
+            size_t x = IDX(P, i, j);
+            double e = 0.0, sx = 0.0;
+            if (mapa && I->v[x] == 1.0 && P->v[x] > 0.0) {
+                const int (*t)[2] = vecinos_de(j);
+                double suma = P->v[x];
+                int m = 1;
+                for (int k = 0; k < 6; k++) {
+                    size_t y = IDX(P, i + t[k][0], j + t[k][1]);
+                    if (I->v[y] == 1.0) {
+                        suma += P->v[y];
+                        m++;
+                    }
+                }
+                double media = suma / m;
+                if (P->v[x] >= media) {
+                    e = p->gamma1 * (P->v[x] - media);
+                    sx = p->gamma2 * e / m;
+                }
+            }
+            E->v[x] = e;
+            S->v[x] = sx;
+        }
+    }
+}
 
 void actualizacion(const Grilla *P, const Grilla *I, const Grilla *E, const Grilla *S,
                    Grilla *Pn, const Params *p, int anio, int fila_global0)
-{ PENDIENTE("actualizacion (regla 3)"); }
+{
+    const double k_atan = 4.0 / 3.14159265358979323846;   /* 4/pi */
+    #pragma omp parallel for schedule(static)
+    for (int i = P->halo; i < P->halo + P->filas; i++) {
+        int fg = fila_global(P, fila_global0, i);
+        for (int j = 1; j <= P->cols; j++) {
+            size_t x = IDX(P, i, j);
+            double px = P->v[x], ex = E->v[x], nuevo = px;
+            double llegada = I->v[x] == 1.0 ? S->v[x] + suma_vecinos(S->v, S->ancho, i, j) : 0.0;
+            if (ex > 0.0) {
+                nuevo = px - ex + llegada;
+            } else if (llegada > 0.0) {
+                nuevo = px + llegada;
+                if (p->supervivencia_paper || px == 0.0) {
+                    int64_t celda = (int64_t)fg * p->cols + (j - 1);
+                    double pS = p->phi + p->rho * k_atan * atan(nuevo);
+                    if (!(uniforme(p->semilla, anio, celda, FLUJO_SUPERVIVENCIA(p)) < pS))
+                        nuevo = 0.0;
+                }
+            }
+            Pn->v[x] = nuevo > 1.0 ? 1.0 : nuevo;
+        }
+    }
+}

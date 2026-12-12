@@ -171,6 +171,121 @@ static int t_equilibrio_logistico(void)
     return 1;
 }
 
+/* ---------------------------------------------- inclusión, reglas 2 y 3 */
+
+typedef struct { Grilla P, I, E, S, Pn; } Buffers;
+
+static int buffers_crear(Buffers *b, int filas, int cols, int halo)
+{
+    return grilla_crear(&b->P, filas, cols, halo) | grilla_crear(&b->I, filas, cols, halo) |
+           grilla_crear(&b->E, filas, cols, halo) | grilla_crear(&b->S, filas, cols, halo) |
+           grilla_crear(&b->Pn, filas, cols, halo);
+}
+
+static void buffers_liberar(Buffers *b)
+{
+    grilla_liberar(&b->P); grilla_liberar(&b->I); grilla_liberar(&b->E);
+    grilla_liberar(&b->S); grilla_liberar(&b->Pn);
+}
+
+/* Dispersión de un año sobre la grilla secuencial (sin microescala). */
+static void dispersion(Buffers *b, const Params *p, int anio)
+{
+    int h = b->P.halo, n = b->P.filas;
+    inclusion(&b->P, &b->I, p, anio, 0, h - 1, h + n + 1);
+    emision(&b->P, &b->I, &b->E, &b->S, p, 0, h, h + n);
+    actualizacion(&b->P, &b->I, &b->E, &b->S, &b->Pn, p, anio, 0);
+}
+
+static double suma_mapa(const Grilla *g)
+{
+    double s = 0.0;
+    for (int i = g->halo; i < g->halo + g->filas; i++)
+        for (int j = 1; j <= g->cols; j++)
+            s += g->v[IDX(g, i, j)];
+    return s;
+}
+
+static int t_conservacion(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 20; p.cols = 20;
+    p.inclusion = 0; p.gamma2 = 1.0; p.phi = 1.0; p.rho = 0.0;
+    Buffers b;
+    CHECK(buffers_crear(&b, 20, 20, 1) == 0);
+    b.P.v[IDX(&b.P, 1 + 10, 1 + 10)] = 0.5;
+    b.P.v[IDX(&b.P, 1 + 10, 1 + 11)] = 0.2;
+    dispersion(&b, &p, 0);
+    CHECK(fabs(suma_mapa(&b.Pn) - suma_mapa(&b.P)) < 1e-12);
+    CHECK(b.Pn.v[IDX(&b.Pn, 1 + 9, 1 + 10)] > 0.0);     /* llegó a una vecina */
+    buffers_liberar(&b);
+    return 1;
+}
+
+static int t_emision_foco(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 9; p.cols = 9; p.inclusion = 0;
+    Buffers b;
+    CHECK(buffers_crear(&b, 9, 9, 1) == 0);
+    size_t x = IDX(&b.P, 1 + 4, 1 + 4);
+    b.P.v[x] = 0.7;
+    dispersion(&b, &p, 0);
+    CHECK(fabs(b.E.v[x] - 0.8 * (0.7 - 0.1)) < 1e-15);
+    CHECK(fabs(b.S.v[x] - 0.8 * 0.48 / 7) < 1e-15);
+    /* la celda emisora queda con P - E + S (recibe su propia parte) */
+    CHECK(fabs(b.Pn.v[x] - (0.7 - 0.48 + 0.8 * 0.48 / 7)) < 1e-15);
+    buffers_liberar(&b);
+    return 1;
+}
+
+static int t_densidades_en_rango(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 15; p.cols = 15;
+    Buffers b;
+    CHECK(buffers_crear(&b, 15, 15, 2) == 0);
+    for (int i = 0; i < 15; i++)
+        for (int j = 0; j < 15; j++)
+            b.P.v[IDX(&b.P, i + 2, j + 1)] = uniforme(7, ANIO_INICIAL, i * 15 + j, 0);
+    for (int a = 0; a < 20; a++) {
+        microescala(&b.P, &p, a, 0, 2, 17);
+        dispersion(&b, &p, a);
+        grilla_intercambiar(&b.P, &b.Pn);
+        for (int i = 2; i < 17; i++)
+            for (int j = 1; j <= 15; j++) {
+                double v = b.P.v[IDX(&b.P, i, j)];
+                CHECK(v >= 0.0 && v <= 1.0);
+            }
+    }
+    buffers_liberar(&b);
+    return 1;
+}
+
+static int t_inclusion_aislada(void)
+{
+    Params p = PARAMS_POR_DEFECTO;
+    p.filas = 5; p.cols = 5;
+    Grilla P, I;
+    CHECK(grilla_crear(&P, 5, 5, 2) == 0 && grilla_crear(&I, 5, 5, 2) == 0);
+    size_t x = IDX(&P, 2 + 2, 1 + 2);
+    P.v[x] = 0.6;                       /* w = 1, dmax = 0.6 -> p_I = 0.3 */
+    int incluidas = 0;
+    const int n = 10000;
+    for (int s = 0; s < n; s++) {
+        p.semilla = (uint64_t)s;
+        inclusion(&P, &I, &p, 0, 0, 1, 2 + 5 + 1);
+        incluidas += I.v[x] == 1.0;
+        CHECK(I.v[IDX(&I, 1, 1)] == 1.0);          /* fuera del mapa: siempre incluida */
+        CHECK(I.v[IDX(&I, 2 + 2, 0)] == 1.0);      /* columna de relleno: incluida */
+    }
+    double f = (double)incluidas / n;
+    fprintf(stderr, "    frecuencia de inclusión = %.4f (esperado 0.30)\n", f);
+    CHECK(fabs(f - 0.30) < 0.02);
+    grilla_liberar(&P); grilla_liberar(&I);
+    return 1;
+}
+
 static const Test TESTS[] = {
     {"params_por_defecto_validos", "los valores de la Tabla 2 pasan la validación", t_params_por_defecto_validos},
     {"params_invalidos",        "phi+rho > 1, gamma fuera de [0,1] y N chico se rechazan", t_params_invalidos},
@@ -179,7 +294,10 @@ static const Test TESTS[] = {
     {"vecindad_simetrica",      "si A es vecino de B, B es vecino de A", t_vecindad_simetrica},
     {"rng_reproducible",        "uniforme() da lo mismo con los mismos argumentos y cae en [0, 1)", t_rng_reproducible},
     {"grilla_vacia",            "sin escarabajos al inicio, no aparecen escarabajos", t_grilla_vacia},
-    {"densidades_en_rango",     "todas las densidades quedan en [0, 1]", NULL},
+    {"conservacion",            "sin pérdidas ni sorteos, la dispersión conserva la masa", t_conservacion},
+    {"emision_foco",            "celda aislada 0.7: E = 0.48, S = 0.8*0.48/7", t_emision_foco},
+    {"densidades_en_rango",     "todas las densidades quedan en [0, 1]", t_densidades_en_rango},
+    {"inclusion_aislada",       "celda aislada 0.6: p_I = 0.3; auxiliares siempre incluidas", t_inclusion_aislada},
     {"equilibrio_logistico",    "sólo la microescala: una celda tiende a 1 - d/b = 0.8", t_equilibrio_logistico},
     {"openmp_igual_secuencial", "con 1 y con k hebras el resultado es idéntico", NULL},
     {"reparto_filas",           "el reparto BSP cubre todas las filas sin huecos ni solapes", NULL},
