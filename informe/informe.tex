@@ -173,7 +173,7 @@ $N$ pasos ($\Delta\tau = 1/N$) desde $X(0) = \operatorname{round}(\pi C)$, con
   P(n \to n+1) = b\,n\Bigl(1 - \frac{n}{C}\Bigr)\Delta\tau, \qquad P(n \to n-1) = d\,n\,\Delta\tau,
 \end{equation}
 y la nueva densidad es el promedio $\pi \leftarrow \frac{1}{M}\sum_{\ell} X_\ell(1)/C$. El equilibrio es
-$\pi^* = 1 - d/b = 0.8$, que verificamos con un test.
+$\pi^* = 1 - d/b = 0{,}8$, que verificamos con un test.
 
 \paragraph{2. Inclusión.} Con $w$ el número de vecinas afectadas ($\pi>0$), más 1 si la celda está
 afectada, y $d_{\max}$ la mayor diferencia de densidad con sus vecinas, la celda participa en la
@@ -194,8 +194,8 @@ y queda en $\pi_x + \ell_x$; si no, queda en 0 (ec.~2.3 de~\cite{liu2025}). Al f
 \paragraph{Frontera.} Absorbente: fuera del mapa hay celdas auxiliares con densidad 0 que reciben su
 parte de las celdas del borde pero nunca emiten. En el código son el relleno de los arreglos.
 
-Los parámetros son los de la Tabla~2 del paper: $b=1$, $d=0.2$, $C=100$, $N=100$, $M=20$,
-$\gamma_1=\gamma_2=0.8$, $\varphi=\rho=1/3$.
+Los parámetros son los de la Tabla~2 del paper: $b=1$, $d=0{,}2$, $C=100$, $N=100$, $M=20$,
+$\gamma_1=\gamma_2=0{,}8$, $\varphi=\rho=1/3$.
 
 \subsection{Decisiones y diferencias con el paper}
 
@@ -297,7 +297,7 @@ $G$. Ambos diseños exigen al menos \emph{halo} filas propias por proceso; si no
   \item \textbf{Máquina:} \Maquina, WSL2 sobre Windows, GCC~15.2 (\texttt{-O2}), OpenMPI~5 y
     BSPonMPI~1.x compilado localmente.
   \item \textbf{Problema base:} grilla de $256\times256$, 10 años, bosque completamente ocupado con densidades
-    al azar en $[0.2, 0.8]$ (carga pareja), inclusión activada, semilla fija.
+    al azar en $[0{,}2;\,0{,}8]$ (carga pareja), inclusión activada, semilla fija.
   \item \textbf{Repeticiones:} una corrida de calentamiento descartada y la mediana de 5 corridas. El tiempo es el
     del bucle de años (\texttt{omp\_get\_wtime} / \texttt{bsp\_time}), sin E/S.
   \item \textbf{Speedup} respecto a la versión secuencial con 1 hebra y la misma configuración del modelo;
