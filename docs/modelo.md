@@ -75,6 +75,11 @@ Absorbentes: los escarabajos que salen del mapa se pierden. Fuera del mapa hay c
 5. **Redondeo:** $X(0) = \operatorname{round}(\pi C)$.
 6. **Sin estacionalidad** (el paper no la usa en las simulaciones de la Tabla 2).
 
-## Datos para calibrar
+## Calibración con datos reales
 
-Imagen aérea de una infestación real (ScienceBase): <https://www.sciencebase.gov/catalog/item/560312d0e4b03bc34f5449aa>. Guardarla procesada en `datos/` como `.csv` (una fila de la grilla por línea, valores en [0, 1]) y usarla con `--inicial datos/mapa.csv`. La calibración queda como trabajo futuro.
+Se calibran γ₁ y φ como en la §4.3.2 del paper, con la inversión consistente con los datos (cociente de densidades) que usa el código de los autores a través de BET (`calculateR.invert_to_kde`).
+
+- **Datos:** ScienceBase (<https://www.sciencebase.gov/catalog/item/560312d0e4b03bc34f5449aa>) no respondió desde nuestra máquina, así que se digitaliza la grilla 30×30 que procesaron los autores (panel derecho de la figura 26, CC BY 4.0) con `scripts/datos_fig26.py` → `datos/fig26_observado.csv` (260 celdas afectadas). Ruido del paper: N(0; 0,2²) en celdas afectadas y N(0; 0,6²) en sus vecinas.
+- **Estadísticas:** celdas afectadas, densidad media y complejidad = (6·Na − Σ vecinas afectadas)/Na (`src/patron.c`).
+- **Simulaciones:** `build/calibrar`, 1000 muestras uniformes (γ₁ ∈ [0,6; 1], φ ∈ [1/6; 5/6], dominio del código de los autores) × 50 réplicas, foco de 7 celdas en el centroide del patrón, 70 años (elegidos con pilotos: con 30 años el foco no alcanza el tamaño observado). φ + ρ > 1 se permite sólo aquí (`ps_saturado`).
+- **Inversión:** `scripts/calibracion.py`; todo se reproduce con `scripts/calibracion.sh`. Resultado: γ₁ no queda determinado y φ sí, condicional a la edad supuesta de la infestación (ver la sección de calibración del informe).

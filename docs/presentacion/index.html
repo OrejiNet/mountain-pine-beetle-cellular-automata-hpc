@@ -375,6 +375,7 @@ P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
         <li>G y L de la máquina, y diseño A contra diseño B.</li>
         <li>Bosque ocupado entero (carga pareja) contra una mancha central (carga concentrada), midiendo w y la espera en <code>bsp_sync()</code> de cada procesador.</li>
         <li>Dentro de un proceso: <code>schedule(static)</code> contra <code>schedule(dynamic)</code>.</li>
+        <li>Calibración contra el patrón real del paper: miles de simulaciones independientes repartidas entre hebras.</li>
         <li>El reparto cíclico de filas lo descartamos: cada fila necesitaría halos de otros dos procesadores.</li>
       </ul>
     </div>
@@ -493,10 +494,13 @@ P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
   <h2>Referencias</h2>
   <ul>
     <li>Liu, Y. &amp; Estep, D. (2025). A multiscale stochastic cellular automata model for dispersion of mountain pine beetles. <i>Royal Society Open Science</i>, 12: 241934. <a href="https://doi.org/10.1098/rsos.241934">doi.org/10.1098/rsos.241934</a></li>
-    <li>Código de los autores: <a href="https://github.com/Irene-liu-724/MPB-Infestation">github.com/Irene-liu-724/MPB-Infestation</a></li>
+    <li>Código de los autores: <a href="https://github.com/liu-yanjun-dev/MPB-Infestation">github.com/liu-yanjun-dev/MPB-Infestation</a> (el paper lo cita como Irene-liu-724/MPB-Infestation)</li>
     <li>Bone, C. et al. (2006). A fuzzy-constrained cellular automata model of forest insect infestations. <i>Ecological Modelling</i>, 192: 107–125.</li>
     <li>Carroll, A. et al. (2017). MPBSpread: autómata celular para evaluar el control del escarabajo en Alberta.</li>
     <li>Valiant, L. G. (1990). A bridging model for parallel computation. <i>Communications of the ACM</i>, 33(8): 103–111. (Modelo BSP)</li>
+    <li>Suijlen, W. J. BSPonMPI: implementación de BSPlib sobre MPI. <a href="https://github.com/wijnand-suijlen/bsponmpi">github.com/wijnand-suijlen/bsponmpi</a></li>
+    <li>Butler, T., Jakeman, J. &amp; Wildey, T. (2018). Combining push-forward measures and Bayes' rule to construct consistent solutions to stochastic inverse problems. <i>SIAM J. Sci. Comput.</i>, 40(2): A984–A1011. (Método de la calibración)</li>
+    <li>Graham, L. et al. (2020). BET: Butler, Estep, Tavener Method v3.0.0. <a href="http://ut-chg.github.io/BET/">ut-chg.github.io/BET</a></li>
     <li>Fachada, N. et al. (2017). Parallelization strategies for spatial agent-based models. <i>Int. J. Parallel Programming</i>, 45: 449–481.</li>
     <li>Material del curso: Modelos BSP y Map-Reduce, Funciones BSP-SQL, OpenMP y Numba, clúster Xi.</li>
   </ul>
