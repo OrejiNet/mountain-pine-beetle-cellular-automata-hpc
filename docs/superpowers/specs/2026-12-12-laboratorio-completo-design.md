@@ -133,8 +133,8 @@ procesador que tenga las filas necesarias obtiene el mismo valor.
 - **BSP:** reparto por bloques de filas lo más parejo posible; halos con **BSMP**
   (`bsp_send` + `bsp_qsize`/`bsp_get_tag`/`bsp_move`), lo más parecido al pseudocódigo del curso.
   Ninguna llamada `bsp_*` dentro de una región `omp parallel`.
-  - Diseño A: superpaso 1 = microescala + envío de `1 + inc` filas de `P`; superpaso 2 = emisión
-    + envío de 1 fila de `E` y `S`; actualización.
+  - Diseño A: superpaso 1 = microescala + envío de `1 + inc` filas de `P`; superpaso 2 = inclusión
+    y emisión + envío de 1 fila de `S`; actualización.
   - Diseño B: un superpaso por año que intercambia `halo_B = 2 + inc` filas de `P`; cada procesador recalcula microescala, inclusión y emisión en las filas de
     halo que necesita. Exige `filas propias ≥ halo_B` por procesador.
   - El procesador 0 junta la grilla final y las series con `bsp_put`/`bsp_send` al terminar.
@@ -144,7 +144,7 @@ procesador que tenga las filas necesarias obtiene el mismo valor.
   alguien redefine `CFLAGS`), quitar `-Wno-unused-parameter` al terminar, objetivo `make bsp`
   apuntando a `~/opt/bsponmpi`.
 - **Notación:** en docs e informe las columnas se llaman `n` (o `cols`); `C` queda sólo para la
-  capacidad de carga. Costos (h en doubles): `T_A = w_micro + w_disp + 2(1+inc)n·G + 4n·G + 2L`,
+  capacidad de carga. Costos (h en doubles): `T_A = w_micro + w_disp + 2(1+inc)n·G + 2n·G + 2L`,
   `T_B = w' + 2(2+inc)n·G + L`.
 
 ## Tests
