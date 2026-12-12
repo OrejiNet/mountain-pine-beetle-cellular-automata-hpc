@@ -57,7 +57,7 @@ Makefile
 
 - **GCC** (trae OpenMP: `-fopenmp`).
 - **OpenMPI** (o MPICH): `sudo apt install build-essential openmpi-bin libopenmpi-dev`.
-- **BSPonMPI**, una implementación de BSPlib sobre MPI. Se compila desde su código fuente; después hay que ajustar `BSP_INC` y `BSP_LIB` en el `Makefile` a donde quedó instalada.
+- **BSPonMPI** (versión 1.x de W. Suijlen), una implementación de BSPlib sobre MPI. `scripts/instalar_bsponmpi.sh` la compila e instala en `~/opt/bsponmpi` sin sudo (incluye los parches para CMake 4 y GCC 15). Si queda en otro lugar: `make bsp BSP_DIR=/ruta`. Prueba: `make hola-bsp && mpirun -np 4 ./build/hola_bsp`.
 - En Windows, lo más simple es usar **WSL** (Ubuntu) y hacer todo ahí.
 - Para los scripts de apoyo: `pip install -r requirements.txt` (numpy y matplotlib).
 
