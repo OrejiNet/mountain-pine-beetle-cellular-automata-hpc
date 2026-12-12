@@ -1,0 +1,82 @@
+OMP_NUM_THREADS=1 mpirun --bind-to none -np 1 ./build/test_bsp
+OK    reparto_cubre (p=1)
+[LAPTOP-LTMFMM83:45961] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:45961] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:45961] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+OK    bsp_A_igual_secuencial (p=1)
+OK    bsp_A_sin_inclusion (p=1)
+OK    bsp_A_foco_central (p=1)
+OMP_NUM_THREADS=1 mpirun --bind-to none -np 2 ./build/test_bsp
+OK    reparto_cubre (p=2)
+[LAPTOP-LTMFMM83:45981] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:45982] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:45982] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:45981] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:45982] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:45981] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:45981] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:45982] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+OK    bsp_A_igual_secuencial (p=2)
+OK    bsp_A_sin_inclusion (p=2)
+OK    bsp_A_foco_central (p=2)
+OMP_NUM_THREADS=1 mpirun --bind-to none -np 3 ./build/test_bsp
+OK    reparto_cubre (p=3)
+[LAPTOP-LTMFMM83:46014] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46015] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46016] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46015] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46016] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46014] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46015] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46016] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46014] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46014] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46016] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46015] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+OK    bsp_A_igual_secuencial (p=3)
+OK    bsp_A_sin_inclusion (p=3)
+OK    bsp_A_foco_central (p=3)
+OMP_NUM_THREADS=2 mpirun --bind-to none -x OMP_NUM_THREADS -np 2 ./build/test_bsp
+OK    reparto_cubre (p=2)
+[LAPTOP-LTMFMM83:46064] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46063] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46064] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46063] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46063] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46064] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46063] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+[LAPTOP-LTMFMM83:46064] ../../../../../../ompi/mca/osc/ucx/osc_ucx_component.c:375  Error: OSC UCX component priority set inside component query failed 
+ 
+OK    bsp_A_igual_secuencial (p=2)
+OK    bsp_A_sin_inclusion (p=2)
+OK    bsp_A_foco_central (p=2)
