@@ -114,9 +114,11 @@ int main(int argc, char **argv)
     base.phi = PHI_MAX; base.gamma1 = G1_MAX;
     if (params_validar(&base))
         return 2;
+    FILE *f = fopen(salida, "w");      /* se abre antes de simular: una ruta mala no bota la corrida */
+    if (!f) { perror(salida); return 1; }
 
     Muestra *m = malloc((size_t)K * sizeof *m);
-    if (!m) { fprintf(stderr, "sin memoria\n"); return 1; }
+    if (!m) { fprintf(stderr, "sin memoria\n"); fclose(f); return 1; }
     for (int k = 0; k < K; k++) {
         m[k].gamma1 = G1_MIN + (G1_MAX - G1_MIN) * uniforme(base.semilla, ANIO_MUESTRAS, k, 0);
         m[k].phi = PHI_MIN + (PHI_MAX - PHI_MIN) * uniforme(base.semilla, ANIO_MUESTRAS, k, 1);
@@ -128,7 +130,7 @@ int main(int argc, char **argv)
      * se suman después en orden de réplica: el CSV no depende de las hebras. */
     long total = (long)K * R;
     double *est = malloc((size_t)total * 3 * sizeof *est);
-    if (!est) { fprintf(stderr, "sin memoria\n"); free(m); return 1; }
+    if (!est) { fprintf(stderr, "sin memoria\n"); free(m); fclose(f); return 1; }
     int error = 0;
     double t0 = omp_get_wtime();
 #pragma omp parallel for schedule(dynamic)
@@ -156,10 +158,8 @@ int main(int argc, char **argv)
     }
     free(est);
     double t = omp_get_wtime() - t0;
-    if (error) { fprintf(stderr, "sin memoria\n"); free(m); return 1; }
+    if (error) { fprintf(stderr, "sin memoria\n"); free(m); fclose(f); return 1; }
 
-    FILE *f = fopen(salida, "w");
-    if (!f) { perror(salida); free(m); return 1; }
     fprintf(f, "k,gamma1,phi,afectadas,densidad,complejidad\n");
     for (int k = 0; k < K; k++)
         fprintf(f, "%d,%.17g,%.17g,%.17g,%.17g,%.17g\n", k, m[k].gamma1, m[k].phi,

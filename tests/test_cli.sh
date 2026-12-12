@@ -74,6 +74,16 @@ else
     falla calibrar "$(head -3 "$TMP/c1.csv" 2>&1)"
 fi
 
+# 7. calibrar con una salida imposible falla de inmediato (antes de simular)
+inicio=$(date +%s)
+if "$CAL" --muestras 100000 --replicas 50 --anios 70 --foco 15,7 --salida /no/existe/x.csv > /dev/null 2>&1; then
+    falla calibrar_salida "aceptó una ruta inexistente"
+elif [ $(( $(date +%s) - inicio )) -gt 2 ]; then
+    falla calibrar_salida "tardó $(( $(date +%s) - inicio )) s en fallar: abre el archivo después de simular"
+else
+    ok calibrar_salida
+fi
+
 # 5. opción desconocida -> error
 if "$BIN" --nada 3 > /dev/null 2>&1; then falla opcion_desconocida "aceptó --nada"; else ok opcion_desconocida; fi
 

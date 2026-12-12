@@ -49,4 +49,12 @@ prueba("patron_vacio", c.estadisticas(np.zeros((3, 3))) == (0, 0.0, 0.0))
 d = np.zeros((6, 6)); d[2, 1] = 0.5; d[3, 2] = 0.5
 prueba("paridad_hex", c.estadisticas(d)[2] == 5.0, str(c.estadisticas(d)))
 
+# 6. error estándar bootstrap de E[r]: para datos iid ~ sd/sqrt(n)
+x = rng.exponential(1.0, 2000)
+se = c.error_estandar_media(x, rng=np.random.default_rng(3))
+prueba("bootstrap_se", abs(se - x.std() / np.sqrt(x.size)) < 0.15 * x.std() / np.sqrt(x.size), f"se={se}")
+
+# 7. si todos los r son 0 (dato fuera del alcance del modelo), resumen no se cae
+prueba("todo_cero", c.resumen(np.array([0.1, 0.2]), np.zeros(2)) is None)
+
 sys.exit(fallas)

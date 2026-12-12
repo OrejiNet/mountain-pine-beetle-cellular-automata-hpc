@@ -110,7 +110,17 @@ def kde2_ponderado(x, y, w, gx, gy):
     return (np.exp(-0.5 * zy * zy) * w) @ np.exp(-0.5 * zx * zx).T / (2 * np.pi * hx * hy)
 
 
+def error_estandar_media(x, n_boot=2000, rng=None):
+    """Error estándar de la media de x por bootstrap (incertidumbre Monte Carlo de E[r])."""
+    rng = rng or np.random.default_rng(0)
+    idx = rng.integers(0, x.size, (n_boot, x.size))
+    return float(x[idx].mean(1).std(ddof=1))
+
+
 def resumen(par, w):
+    """Media y cuantiles 5/50/95 % ponderados; None si ninguna muestra tiene peso."""
+    if not np.any(w > 0):
+        return None
     w = w / w.sum()
     orden = np.argsort(par)
     acum = np.cumsum(w[orden])
@@ -147,6 +157,32 @@ def graficar(sim, pesos, salida, tema):
     plt.close(fig)
 
 
+def calibrar(sim, obs):
+    """Pesos r por estadística y resumen del posterior (dict serializable a JSON)."""
+    pesos, res = {}, {}
+    for c, est in enumerate(ESTADISTICAS):
+        r = razon(sim[est], obs[:, c])
+        pesos[est] = r
+        neff = float(r.sum() ** 2 / np.sum(r ** 2)) if r.sum() > 0 else 0.0
+        res[est] = {"E_r": float(r.mean()), "E_r_se": error_estandar_media(r), "muestras_efectivas": neff,
+                    "gamma1": resumen(sim["gamma1"], r), "phi": resumen(sim["phi"], r),
+                    "pred_rango": [float(sim[est].min()), float(sim[est].max())]}
+        p = res[est]
+        if p["phi"] is None:
+            print(f"{est:12s} E[r]={p['E_r']:.3f}  sin muestras consistentes con los datos")
+            continue
+        print(f"{est:12s} E[r]={p['E_r']:.3f}±{p['E_r_se']:.3f}  n_ef={neff:6.1f}  "
+              f"gamma1 {p['gamma1']['q50']:.3f} [{p['gamma1']['q05']:.3f}, {p['gamma1']['q95']:.3f}]  "
+              f"phi {p['phi']['q50']:.3f} [{p['phi']['q05']:.3f}, {p['phi']['q95']:.3f}]")
+    return pesos, res
+
+
+def leer_sim(ruta):
+    with open(ruta) as f:
+        filas = list(csv.DictReader(f))
+    return {k: np.array([float(r[k]) for r in filas]) for k in ["gamma1", "phi"] + ESTADISTICAS}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sim", default=os.path.join(RAIZ, "resultados", "calibracion", "simulaciones.csv"))
@@ -155,38 +191,41 @@ def main():
     ap.add_argument("--semilla", type=int, default=20261212)
     ap.add_argument("--figuras", default=os.path.join(RAIZ, "informe", "figuras"))
     ap.add_argument("--posterior", default=os.path.join(RAIZ, "resultados", "calibracion", "posterior.json"))
+    ap.add_argument("--sensibilidad", nargs="*", metavar="ANIOS",
+                    help="en vez de la calibración principal, resume los pilotos piloto_T<ANIOS>.csv "
+                         "en sensibilidad_T.csv")
     a = ap.parse_args()
 
-    with open(a.sim) as f:
-        filas = list(csv.DictReader(f))
-    sim = {k: np.array([float(r[k]) for r in filas]) for k in ["gamma1", "phi"] + ESTADISTICAS}
     d = np.loadtxt(a.obs, delimiter=",")
     obs = realizaciones_observadas(d, a.realizaciones, a.semilla)
 
-    salida = {"muestras": len(filas), "realizaciones": a.realizaciones,
-              "observado_sin_ruido": dict(zip(ESTADISTICAS, map(float, estadisticas(d)))),
-              "observado_media": dict(zip(ESTADISTICAS, map(float, obs.mean(0)))), "por_estadistica": {}}
-    pesos = {}
-    for c, est in enumerate(ESTADISTICAS):
-        r = razon(sim[est], obs[:, c])
-        pesos[est] = r
-        neff = float(r.sum() ** 2 / np.sum(r ** 2)) if r.sum() > 0 else 0.0
-        salida["por_estadistica"][est] = {
-            "E_r": float(r.mean()), "muestras_efectivas": neff,
-            "gamma1": resumen(sim["gamma1"], r), "phi": resumen(sim["phi"], r),
-            "pred_rango": [float(sim[est].min()), float(sim[est].max())]}
-        p = salida["por_estadistica"][est]
-        print(f"{est:12s} E[r]={p['E_r']:.3f}  n_ef={neff:6.1f}  "
-              f"gamma1 {p['gamma1']['q50']:.3f} [{p['gamma1']['q05']:.3f}, {p['gamma1']['q95']:.3f}]  "
-              f"phi {p['phi']['q50']:.3f} [{p['phi']['q05']:.3f}, {p['phi']['q95']:.3f}]")
+    if a.sensibilidad:
+        carpeta = os.path.dirname(a.posterior)
+        ruta = os.path.join(carpeta, "sensibilidad_T.csv")
+        with open(ruta, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["anios", "estadistica", "E_r", "E_r_se", "n_ef", "phi_q50", "phi_q05", "phi_q95"])
+            for T in a.sensibilidad:
+                print(f"T = {T}")
+                _, res = calibrar(leer_sim(os.path.join(carpeta, f"piloto_T{T}.csv")), obs)
+                for est, p in res.items():
+                    ph = p["phi"] or {"q50": float("nan"), "q05": float("nan"), "q95": float("nan")}
+                    w.writerow([T, est, f"{p['E_r']:.4f}", f"{p['E_r_se']:.4f}", f"{p['muestras_efectivas']:.1f}",
+                                f"{ph['q50']:.4f}", f"{ph['q05']:.4f}", f"{ph['q95']:.4f}"])
+        print(f"escrito {ruta}")
+        return
 
-    ruta = a.posterior
-    with open(ruta, "w") as f:
+    sim = leer_sim(a.sim)
+    pesos, res = calibrar(sim, obs)
+    salida = {"muestras": int(sim["phi"].size), "realizaciones": a.realizaciones,
+              "observado_sin_ruido": dict(zip(ESTADISTICAS, map(float, estadisticas(d)))),
+              "observado_media": dict(zip(ESTADISTICAS, map(float, obs.mean(0)))), "por_estadistica": res}
+    with open(a.posterior, "w") as f:
         json.dump(salida, f, indent=2)
     os.makedirs(a.figuras, exist_ok=True)
     for tema in ("claro", "oscuro"):
         graficar(sim, pesos, a.figuras, tema)
-    print(f"escrito {ruta} y {a.figuras}/calibracion(.pdf/.png, _oscuro)")
+    print(f"escrito {a.posterior} y {a.figuras}/calibracion(.pdf/.png, _oscuro)")
 
 
 if __name__ == "__main__":
