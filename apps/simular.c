@@ -1,44 +1,65 @@
 /*
  * simular.c — simulación en un procesador: secuencial u OpenMP.
  *
- * Uso previsto:
  *   ./build/simular --filas 50 --cols 50 --anios 60 --inicial centro
- *   OMP_NUM_THREADS=4 ./build/simular --filas 800 --cols 800 --inicial uniforme
+ *   OMP_NUM_THREADS=4 ./build/simular --filas 512 --cols 512 --inicial uniforme
  *
- * Opciones previstas:
- *   --filas N --cols N --anios N --semilla N
- *   --gamma1 X --gamma2 X                 (el resto de Params con sus valores del paper)
- *   --inicial centro|aleatorio|uniforme|ruta.csv
- *   --salida carpeta                      (por defecto resultados/)
- * Las hebras se fijan con la variable de entorno OMP_NUM_THREADS.
+ * Opciones: ver cli.h o --help. Escribe final.csv, series.csv y resumen.json
+ * en la carpeta de salida e imprime t_total=<segundos>.
  */
 #include <stdio.h>
-#include <string.h>
 
-#include "params.h"
+#include "cli.h"
 #include "grilla.h"
 #include "inicial.h"
-#include "simulacion.h"
 #include "io.h"
-#include "pendiente.h"
+#include "params.h"
+#include "simulacion.h"
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 int main(int argc, char **argv)
 {
-    if (argc > 1 && strcmp(argv[1], "--help") == 0) {
-        puts("Uso: simular [--filas N] [--cols N] [--anios N] [--semilla N]\n"
-             "              [--inicial centro|aleatorio|uniforme|mapa.csv] [--salida carpeta]\n"
-             "Hebras: OMP_NUM_THREADS=k ./build/simular ...");
+    Params p = PARAMS_POR_DEFECTO;
+    Opciones o = {.inicial = "centro", .salida = "resultados", .diseno = 'S'};
+    int c = cli_leer(argc, argv, &p, &o, 0);
+    if (c == 1) {
+        cli_ayuda(argv[0], 0);
         return 0;
     }
+    if (c != 0)
+        return 2;
 
-    Params p = PARAMS_POR_DEFECTO;
-    (void)p;
+    Grilla P;
+    Resultado r;
+    if (grilla_crear(&P, p.filas, p.cols, halo_necesario(&p, 'S')) != 0) {
+        fprintf(stderr, "sin memoria para la grilla\n");
+        return 1;
+    }
+    if (inicial_aplicar(&P, &p, o.inicial, 0) != 0)
+        return 1;
+    if (simular(&p, &P, &r) != 0) {
+        fprintf(stderr, "sin memoria durante la simulación\n");
+        return 1;
+    }
 
-    /* TODO:
-     *   1. leer argumentos y sobrescribir p; params_validar(&p)
-     *   2. grilla_crear + condición inicial
-     *   3. simular(&p, &P, &r)
-     *   4. guardar_csv, guardar_series, guardar_resumen en la carpeta de salida
-     */
-    PENDIENTE("main de simular");
+    int hebras = 1;
+#ifdef _OPENMP
+    hebras = omp_get_max_threads();
+#endif
+    char ruta[4200];
+    int err = crear_carpeta(o.salida);
+    snprintf(ruta, sizeof ruta, "%s/final.csv", o.salida);
+    err |= guardar_csv(&P, ruta);
+    snprintf(ruta, sizeof ruta, "%s/series.csv", o.salida);
+    err |= guardar_series(&r, p.anios, ruta);
+    snprintf(ruta, sizeof ruta, "%s/resumen.json", o.salida);
+    err |= guardar_resumen(&p, &r, hebras, 1, 'S', ruta, NULL, NULL);
+    printf("t_total=%.6f\n", r.t_total);
+
+    grilla_liberar(&P);
+    resultado_liberar(&r);
+    return err ? 1 : 0;
 }

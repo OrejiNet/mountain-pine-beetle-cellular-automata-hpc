@@ -14,8 +14,6 @@ MPICC   ?= mpicc
 CFLAGS  ?= -std=c11 -O2 -Wall -Wextra
 # OpenMP va aparte: no se pierde si alguien redefine CFLAGS.
 CFLAGS  += -fopenmp
-# Mientras queden stubs, los parámetros sin usar no son error. Se quita al terminar.
-CFLAGS  += -Wno-unused-parameter
 CPPFLAGS = -Iinclude
 LDLIBS   = -lm
 
@@ -24,7 +22,7 @@ BSP_INC  = -I$(BSP_DIR)/include
 BSP_LIB  = -L$(BSP_DIR)/lib -lbsponmpi
 
 BUILD  = build
-COMUN  = params grilla hexgrid rng reglas simulacion inicial io
+COMUN  = params grilla hexgrid rng reglas simulacion inicial io cli
 OBJS   = $(COMUN:%=$(BUILD)/%.o)
 
 .PHONY: all bsp test asan clean
@@ -54,11 +52,12 @@ bsp: $(BUILD)/simular_bsp
 $(BUILD)/simular_bsp: apps/simular_bsp.c $(OBJS_BSP)
 	$(MPICC) $(CPPFLAGS) $(BSP_INC) $(CFLAGS) $^ -o $@ $(BSP_LIB) $(LDLIBS)
 
-test: $(BUILD)/test_modelo
+test: $(BUILD)/test_modelo $(BUILD)/simular
 	./$(BUILD)/test_modelo
+	./tests/test_cli.sh ./$(BUILD)/simular
 
 # Tests con AddressSanitizer/UBSan (lecturas fuera del arreglo, etc.)
-ASAN_FLAGS = -std=c11 -O1 -g -Wall -Wextra -fopenmp -Wno-unused-parameter -fsanitize=address,undefined
+ASAN_FLAGS = -std=c11 -O1 -g -Wall -Wextra -fopenmp -fsanitize=address,undefined
 
 asan: | $(BUILD)
 	$(CC) $(CPPFLAGS) $(ASAN_FLAGS) $(COMUN:%=src/%.c) tests/test_modelo.c -o $(BUILD)/test_modelo_asan $(LDLIBS)
