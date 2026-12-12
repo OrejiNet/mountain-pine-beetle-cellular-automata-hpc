@@ -11,6 +11,8 @@
 
 CC       = gcc
 MPICC   ?= mpicc
+# BSPonMPI está escrito en C++: los ejecutables BSP se enlazan con mpicxx (como bspcc).
+MPICXX  ?= mpicxx
 CFLAGS  ?= -std=c11 -O2 -Wall -Wextra
 # OpenMP va aparte: no se pierde si alguien redefine CFLAGS.
 CFLAGS  += -fopenmp
@@ -25,7 +27,7 @@ BUILD  = build
 COMUN  = params grilla hexgrid rng reglas simulacion inicial io cli
 OBJS   = $(COMUN:%=$(BUILD)/%.o)
 
-.PHONY: all bsp test asan clean
+.PHONY: all bsp hola-bsp test asan clean
 
 all: $(BUILD)/simular $(BUILD)/test_modelo
 
@@ -48,6 +50,10 @@ $(BUILD)/bsp_%.o: src/%.c include/*.h | $(BUILD)
 	$(MPICC) $(CPPFLAGS) $(BSP_INC) $(CFLAGS) -c $< -o $@
 
 bsp: $(BUILD)/simular_bsp
+
+hola-bsp: | $(BUILD)
+	$(MPICC) $(BSP_INC) $(CFLAGS) -c tests/hola_bsp.c -o $(BUILD)/hola_bsp.o
+	$(MPICXX) -fopenmp $(BUILD)/hola_bsp.o -o $(BUILD)/hola_bsp $(BSP_LIB) $(LDLIBS)
 
 $(BUILD)/simular_bsp: apps/simular_bsp.c $(OBJS_BSP)
 	$(MPICC) $(CPPFLAGS) $(BSP_INC) $(CFLAGS) $^ -o $@ $(BSP_LIB) $(LDLIBS)
