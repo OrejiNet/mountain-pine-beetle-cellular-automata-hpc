@@ -17,8 +17,12 @@
     en el mismo núcleo físico rendían el doble que una. Medir con cuidado (afinidad, calentamiento, mediana de
     repeticiones, una base común y no tomar como significativas diferencias menores que la variación entre
     corridas) fue tan importante como paralelizar.
+  \item La calibración contra el patrón real reproduce lo que reportan Liu y Estep: $\gamma_1$ no se puede
+    determinar con estos datos y $\varphi$ sí, aunque su valor depende de la edad supuesta de la infestación. Son
+    \CalSimulaciones{} simulaciones independientes, el caso más simple de paralelizar, y aun así el speedup quedó
+    limitado por la frecuencia del procesador y no por el código.
 \end{enumerate}
 
-\paragraph{Trabajo futuro.} Calibrar el modelo con la imagen aérea de ScienceBase (el simulador ya lee un mapa
-inicial desde CSV), comparar la velocidad de expansión con la del paper, probar un reparto de filas por peso para
+\paragraph{Trabajo futuro.} Calibrar con la imagen original de ScienceBase en vez de la figura del paper, tratar la
+edad de la infestación como un tercer parámetro, comparar la velocidad de expansión con la del paper, probar un reparto de filas por peso para
 el desbalance entre procesos y medir en un clúster real, donde $G$ y $L$ sí pesan.

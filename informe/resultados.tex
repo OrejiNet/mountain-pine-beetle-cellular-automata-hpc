@@ -56,6 +56,30 @@
 \newcommand{\DesManchaRazon}{38{,}0}
 \newcommand{\DesManchaEspera}{0{,}29}
 \newcommand{\DesUnifEspera}{0{,}240}
+\newcommand{\CalMuestras}{1000}
+\newcommand{\CalObsAfectadas}{260}
+\newcommand{\CalObsRuidoAfectadas}{310}
+\newcommand{\CalPhiAfectadas}{0{,}57}
+\newcommand{\CalPhiBajoAfectadas}{0{,}52}
+\newcommand{\CalPhiAltoAfectadas}{0{,}62}
+\newcommand{\CalErAfectadas}{1{,}03}
+\newcommand{\CalPhiDensidad}{0{,}50}
+\newcommand{\CalPhiBajoDensidad}{0{,}47}
+\newcommand{\CalPhiAltoDensidad}{0{,}54}
+\newcommand{\CalErDensidad}{0{,}87}
+\newcommand{\CalPhiComplejidad}{0{,}42}
+\newcommand{\CalPhiBajoComplejidad}{0{,}38}
+\newcommand{\CalPhiAltoComplejidad}{0{,}45}
+\newcommand{\CalErComplejidad}{0{,}86}
+\newcommand{\CalTiempoMin}{15}
+\newcommand{\CalReplicas}{50}
+\newcommand{\CalSimulaciones}{50\,000}
+\newcommand{\CalSpdos}{1{,}77}
+\newcommand{\CalSpcuatro}{2{,}50}
+\newcommand{\CalSpocho}{3{,}01}
+\newcommand{\CalLentitud}{1{,}37}
+\newcommand{\CalTecho}{2{,}9}
+\newcommand{\CalFraccionTecho}{86}
 
 \newcommand{\TablaEscala}{%
 \begin{tabular}{lrrrrr}
@@ -108,5 +132,29 @@ BSP A, $p=4$ & uniforme & 1{,}86 & 1{,}80 & 1{,}62 & 0{,}24 & 1{,}1 \\
 BSP A, $p=4$ & mancha & 0{,}30 & 0{,}28 & 0{,}01 & 0{,}29 & 38{,}0 \\
 OpenMP $h=4$, \texttt{static} & mancha & 0{,}31 & -- & -- & -- & -- \\
 OpenMP $h=4$, \texttt{dynamic} & mancha & 0{,}17 & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}}
+
+\newcommand{\TablaCalibracion}{%
+\begin{tabular}{lrrrcc}
+\toprule
+Estadística & $E[r]$ & $n_{\text{ef}}$ & Observado & $\gamma_1$ (mediana, 90\,\%) & $\varphi$ (mediana, 90\,\%) \\
+\midrule
+celdas afectadas & 1{,}03 & 39 & 310 & 0{,}80 [0{,}62; 0{,}98] & 0{,}57 [0{,}52; 0{,}62] \\
+densidad media & 0{,}87 & 42 & 0{,}209 & 0{,}83 [0{,}61; 0{,}97] & 0{,}50 [0{,}47; 0{,}54] \\
+complejidad & 0{,}86 & 58 & 0{,}890 & 0{,}80 [0{,}61; 0{,}98] & 0{,}42 [0{,}38; 0{,}45] \\
+\bottomrule
+\end{tabular}}
+
+\newcommand{\TablaSensibilidad}{%
+\begin{tabular}{rccc}
+\toprule
+Años $T$ & \multicolumn{3}{c}{mediana de $\varphi$ según la estadística} \\
+ & celdas afectadas & densidad media & complejidad \\
+\midrule
+50 & 0{,}82 & 0{,}75 & 0{,}50 \\
+60 & 0{,}69 & 0{,}63 & 0{,}43 \\
+70 & 0{,}54 & 0{,}51 & 0{,}40 \\
+80 & 0{,}49 & 0{,}45 & 0{,}40 \\
 \bottomrule
 \end{tabular}}

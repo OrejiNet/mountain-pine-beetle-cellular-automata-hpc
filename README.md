@@ -90,6 +90,15 @@ done
 cd informe && latexmk -pdf informe.tex
 ```
 
+Calibración (problema inverso estocástico, ~15 min con 4 hebras):
+
+```bash
+.venv/bin/python scripts/datos_fig26.py                       # datos/fig26_observado.csv desde el PDF del paper
+OMP_NUM_THREADS=4 ./build/calibrar --muestras 1000 --replicas 50 --anios 70 --foco 15,7 \
+    --semilla 20261212 --salida resultados/calibracion/simulaciones.csv
+.venv/bin/python scripts/calibracion.py                       # posterior.json y figura calibracion
+```
+
 Cada corrida escribe `final.csv`, `series.csv` y `resumen.json` en `--salida` (por defecto `resultados/`).
 
 ## Plan de trabajo
@@ -115,7 +124,7 @@ Cada corrida escribe `final.csv`, `series.csv` y `resumen.json` en `--salida` (p
 - [x] Medir G y L en la máquina local
 - [x] Escalamiento fuerte local y comparación de los diseños A y B
 - [x] Análisis de desbalance de carga
-- [ ] Calibración con la imagen aérea real (ScienceBase): trabajo futuro
+- [x] Calibración contra el patrón real (figura 26 del paper, digitalizada) con el problema inverso estocástico de los autores
 
 **Entrega**
 - [x] Visualizaciones con `scripts/graficar.py`
