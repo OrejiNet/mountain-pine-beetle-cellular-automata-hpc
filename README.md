@@ -6,15 +6,16 @@ Proyecto del curso de Computación Paralela (USACH). Simulación de la expansió
 
 Modelo base: [Liu & Estep (2025), *Royal Society Open Science*](https://doi.org/10.1098/rsos.241934) ([PDF en el repo](docs/papers/Liu_Estep_2025_RSOS.pdf), licencia CC BY 4.0).
 
-> **Estado:** esqueleto en C. Las funciones tienen firma, documentación y `TODO`, pero aún no están implementadas.
+> **Estado:** implementado y medido. Las versiones secuencial, OpenMP y BSP (diseños A y B) dan resultados idénticos bit a bit; ver `make test` y `make test-bsp`.
 
 ## Idea
 
 - Cada **celda** de una grilla hexagonal es un trozo de bosque (uno o muchos árboles) y guarda la **densidad de escarabajos** (entre 0 y 1).
 - Cada **año**:
   1. **Microescala:** la población nace y muere dentro de cada celda (proceso estocástico).
-  2. **Emisión:** las celdas con más escarabajos que su vecindad dispersan una parte.
-  3. **Actualización:** lo dispersado llega a los vecinos; parte muere en el viaje y las celdas vacías se colonizan con cierta probabilidad.
+  2. **Inclusión:** se sortea qué celdas participan en la dispersión.
+  3. **Emisión:** las celdas con más escarabajos que su vecindad dispersan una parte.
+  4. **Actualización:** lo dispersado llega a los vecinos; parte muere en el viaje y las celdas que reciben sobreviven con cierta probabilidad.
 - Cada celda sólo depende de sus vecinas, así que el problema es un *stencil* paralelizable.
 
 Detalles: [`docs/modelo.md`](docs/modelo.md) y [`docs/paralelizacion.md`](docs/paralelizacion.md).
@@ -24,90 +25,107 @@ Detalles: [`docs/modelo.md`](docs/modelo.md) y [`docs/paralelizacion.md`](docs/p
 ## Estructura
 
 ```
-include/            cabeceras: firmas y documentación de cada parte
-  params.h          parámetros del modelo (Tabla 2 del paper)
-  grilla.h          grilla con relleno (frontera absorbente y halos)
-  hexgrid.h         vecindad hexagonal
-  rng.h             números aleatorios por contador (reproducibles en paralelo)
-  reglas.h          reglas 1, 2 y 3 (con OpenMP)
-  simulacion.h      bucle en un procesador (secuencial u OpenMP)
-  bsp_sim.h         bucle BSP: reparto por filas, halos, diseños A y B
-  inicial.h         condiciones iniciales
-  io.h              salida en CSV y JSON
-  pendiente.h       macro PENDIENTE() para lo que falta implementar
-src/                implementación de cada cabecera (hoy: stubs con TODO)
+include/            cabeceras: firma y documentación de cada parte
+  params.h          parámetros del modelo (Tabla 2 del paper) y validación
+  grilla.h          grilla con relleno (frontera absorbente y halos de ancho variable)
+  hexgrid.h         vecindad hexagonal (paridad de la columna del mapa)
+  rng.h             números aleatorios por contador (SplitMix64, reproducibles en paralelo)
+  reglas.h          microescala, inclusión, emisión y actualización (con OpenMP)
+  simulacion.h      bucle en un procesador (secuencial u OpenMP) y estadísticas
+  bsp_sim.h         bucle BSP: reparto por filas, halos BSMP, diseños A y B
+  inicial.h         condiciones iniciales (centro, aleatorio, uniforme, mancha, CSV)
+  io.h, cli.h       salida CSV/JSON y opciones de línea de comandos
+src/                implementación de cada cabecera
 apps/
   simular.c         ejecutable secuencial / OpenMP
   simular_bsp.c     ejecutable BSP + OpenMP (BSPlib)
-tests/test_modelo.c tests planificados (aparecen como SKIP)
-scripts/            Python sólo de apoyo: benchmark.py (lanza mediciones), graficar.py
+  medir_gl.c        medición de G y L de la máquina
+tests/              test_modelo.c (modelo y OpenMP), test_cli.sh, test_bsp.c (BSP), hola_bsp.c
+scripts/            instalar_bsponmpi.sh, benchmark.py, experimentos.sh, graficar.py
 datos/              mapas de entrada (.csv)
-resultados/         salidas (no se versionan)
-docs/               modelo, paralelización, referencias, imágenes
-  papers/           paper base en PDF
-  presentacion/     presentación HTML (reglas, demo en vivo, BSP + OpenMP)
+resultados/         salidas (sólo se versiona resultados/benchmark, que usa el informe)
+informe/            informe en LaTeX (plantilla USACH/DIINF) y figuras
+docs/               modelo, paralelización, referencias, imágenes, presentación
 Makefile
 ```
 
 ## Instalación
 
-**Lenguaje: C** (confirmado con el profesor): OpenMP literal (`#pragma omp parallel for`) más BSPlib.
+**Lenguaje: C** (confirmado con el profesor): OpenMP (`#pragma omp parallel for`) más BSPlib (BSPonMPI).
 
 **Todo se ejecuta localmente**, en una sola máquina multinúcleo: no hay clúster. Se necesita:
 
-- **GCC** (trae OpenMP: `-fopenmp`).
-- **OpenMPI** (o MPICH): `sudo apt install build-essential openmpi-bin libopenmpi-dev`.
-- **BSPonMPI**, una implementación de BSPlib sobre MPI. Se compila desde su código fuente; después hay que ajustar `BSP_INC` y `BSP_LIB` en el `Makefile` a donde quedó instalada.
+- **GCC** (trae OpenMP: `-fopenmp`) y **OpenMPI**: `sudo apt install build-essential openmpi-bin libopenmpi-dev`.
+- **BSPonMPI** (versión 1.x de W. Suijlen), una implementación de BSPlib sobre MPI. `scripts/instalar_bsponmpi.sh` la compila e instala en `~/opt/bsponmpi` sin sudo (incluye los parches para CMake 4 y GCC 15). Si queda en otro lugar: `make bsp BSP_DIR=/ruta`. Prueba: `make hola-bsp && mpirun -np 4 ./build/hola_bsp`.
 - En Windows, lo más simple es usar **WSL** (Ubuntu) y hacer todo ahí.
-- Para los scripts de apoyo: `pip install -r requirements.txt` (numpy y matplotlib).
+- Scripts de apoyo: el instalador crea `.venv` con numpy, matplotlib y cmake (`pip install -r requirements.txt`).
 
 ## Uso
 
 ```bash
 make                 # simulador secuencial/OpenMP y tests
-make test            # hoy: todos los tests aparecen como SKIP
-make bsp             # simulador BSP + OpenMP (requiere BSPonMPI)
+make test            # tests del modelo, OpenMP y línea de comandos
+make bsp             # simulador BSP + OpenMP y medir_gl (requiere BSPonMPI)
+make test-bsp        # BSP con 1, 2 y 3 procesadores y en modo híbrido, comparado con el secuencial
+make asan            # tests con AddressSanitizer
 
 ./build/simular --help
-OMP_NUM_THREADS=4 ./build/simular --filas 800 --cols 800 --inicial uniforme
-mpirun -np 4 ./build/simular_bsp --filas 800 --cols 800 --diseno A
-OMP_NUM_THREADS=2 mpirun -np 4 ./build/simular_bsp --diseno B     # híbrido: 4 × 2 = 8 núcleos
+OMP_NUM_THREADS=4 ./build/simular --filas 256 --cols 256 --anios 10 --inicial uniforme
+mpirun --bind-to none -np 4 ./build/simular_bsp --filas 256 --cols 256 --diseno A
+OMP_NUM_THREADS=2 mpirun --bind-to none -x OMP_NUM_THREADS -np 2 ./build/simular_bsp --diseno B   # híbrido 2 × 2
 
-python scripts/benchmark.py --modo bsp --max 8
-python scripts/graficar.py series resultados/series.csv
+bash scripts/experimentos.sh                                     # todas las mediciones del informe (~35 min)
 ```
 
-> **Estado:** esqueleto. Compila sin advertencias, pero cada función termina en `PENDIENTE("...")`, que avisa qué falta implementar y dónde. Al implementar una función, borren su `PENDIENTE` y activen su test en `tests/test_modelo.c`.
+Regenerar figuras, tablas e informe (sin la máquina en uso durante las mediciones):
+
+```bash
+OMP_NUM_THREADS=4 ./build/simular --filas 60 --cols 60 --anios 60 --inicial centro --salida resultados/mapa60
+B=resultados/benchmark
+for T in claro oscuro; do G=".venv/bin/python scripts/graficar.py --tema $T --salida informe/figuras"
+  $G escala $B/hebras.csv $B/bsp.csv $B/hibrido.csv; $G ab $B/ab.csv; $G desbalance $B/desbalance.csv
+  $G gl $B/gl_p2.json $B/gl_p4.json; $G mapa resultados/mapa60/final.csv; $G series resultados/mapa60/series.csv
+done
+.venv/bin/python scripts/tablas_informe.py        # informe/resultados.tex (mapa 60×60, 60 años por defecto)
+cd informe && latexmk -pdf informe.tex
+```
+
+Calibración (problema inverso estocástico; datos, pilotos, corrida principal, escalamiento; ~35 min):
+
+```bash
+bash scripts/calibracion.sh
+```
+
+Cada corrida escribe `final.csv`, `series.csv` y `resumen.json` en `--salida` (por defecto `resultados/`).
 
 ## Plan de trabajo
 
 **Modelo (en C)**
-- [ ] `params` y `grilla`: validación, reserva de memoria, acceso a celdas
-- [ ] `hexgrid`: vecinos y suma de la vecindad
-- [ ] `rng`: RNG por contador
-- [ ] `reglas`: regla 1 (microescala), regla 2 (emisión), regla 3 (actualización)
-- [ ] `simulacion`: versión secuencial de referencia
-- [ ] `inicial` e `io`: condiciones iniciales y salida CSV/JSON
-- [ ] Resolver las decisiones pendientes de `docs/modelo.md`
+- [x] `params` y `grilla`: validación, reserva de memoria, acceso a celdas
+- [x] `hexgrid`: vecinos y suma de la vecindad
+- [x] `rng`: RNG por contador
+- [x] `reglas`: microescala, inclusión, emisión y actualización
+- [x] `simulacion`: versión secuencial de referencia
+- [x] `inicial` e `io`: condiciones iniciales y salida CSV/JSON
+- [x] Decisiones del modelo (ver `docs/modelo.md`)
 
 **Paralelización**
 - [x] Lenguaje confirmado con el profesor: C + OpenMP + BSPlib
-- [x] Esqueleto en C (cabeceras, stubs, Makefile, tests planificados)
-- [ ] OpenMP: cómputo local con hebras (`#pragma omp parallel for`)
-- [ ] BSP: primitivas, reparto de filas, halos y superpasos (diseño A)
-- [ ] Diseño B: halo de 2 filas, 1 superpaso por año
-- [ ] Versión híbrida BSP + OpenMP
+- [x] OpenMP: cómputo local con hebras (`#pragma omp parallel for`)
+- [x] BSP: reparto de filas, halos y superpasos (diseño A)
+- [x] Diseño B: halo ancho, 1 superpaso por año
+- [x] Versión híbrida BSP + OpenMP
 
 **Experimentos**
-- [ ] Tests de consistencia: OpenMP y BSP iguales al secuencial
-- [ ] Medir G y L en la máquina local
-- [ ] Escalamiento fuerte local, hasta los núcleos físicos, y comparación de los diseños A y B
-- [ ] Análisis de desbalance de carga
-- [ ] Calibración con la imagen aérea real (ScienceBase)
+- [x] Tests de consistencia: OpenMP y BSP iguales al secuencial
+- [x] Medir G y L en la máquina local
+- [x] Escalamiento fuerte local y comparación de los diseños A y B
+- [x] Análisis de desbalance de carga
+- [x] Calibración contra el patrón real (figura 26 del paper, digitalizada) con el problema inverso estocástico de los autores
 
 **Entrega**
-- [ ] Visualizaciones con `scripts/graficar.py` (mapa, series, curvas de speedup)
-- [ ] Informe
+- [x] Visualizaciones con `scripts/graficar.py`
+- [x] Informe (`informe/`) y presentación (`docs/presentacion/`)
 
 ## Equipo
 

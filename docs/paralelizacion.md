@@ -38,7 +38,9 @@ G y L son parámetros de la máquina y se miden con un programa de prueba en la 
 
 ## Reparto y halos
 
-La grilla de R × C se reparte en **franjas de filas**, una por procesador. Cada uno guarda una fila extra arriba y abajo (el halo) con la copia de la fila borde de su vecino.
+La grilla de R filas × n columnas se reparte en **franjas de filas**, una por procesador (los primeros R mod p reciben una fila más). Cada uno guarda filas extra arriba y abajo (el halo) con la copia de las filas borde de su vecino. Usamos $n$ para las columnas porque $C$ es la capacidad de carga del modelo. Los halos se mandan con BSMP: `bsp_send` de las filas borde y, tras `bsp_sync`, `bsp_qsize`/`bsp_get_tag`/`bsp_move`.
+
+**Ancho del halo.** Con inclusión estocástica (`inc = 1`), saber si una celda del halo está incluida exige mirar una fila más allá, así que la inclusión agrega una fila: el diseño A usa $1 + inc$ filas de $\pi$ y el diseño B $2 + inc$.
 
 ```
        proc 0              proc 1              proc 2
@@ -51,41 +53,50 @@ La grilla de R × C se reparte en **franjas de filas**, una por procesador. Cada
 
 En los extremos del mapa, el halo queda en 0: es la frontera absorbente del modelo.
 
-## Diseño A: halo de 1 fila, 2 superpasos por año
+## Diseño A: halo de 1 + inc filas, 2 superpasos por año
 
 ```
 # cada procesador p = bsp_pid(), cada año:
 # ---- superpaso 1 ----
-microescala(P)              # omp parallel for
-bsp_send(p-1, P[primera fila]); bsp_send(p+1, P[última fila])
+microescala(P)                      # omp parallel for, filas propias
+bsp_send(p±1, 1+inc filas borde de P)
 bsp_sync()
-leer_halos(P)               # bsp_get_message()
+leer_halos(P)                       # bsp_qsize / bsp_get_tag / bsp_move
 # ---- superpaso 2 ----
-emision(P, E)               # omp parallel for
-bsp_send(p±1, filas borde de E)
+inclusion(P, I)                     # filas propias ± 1 (usa el halo de P)
+emision(P, I, E, S)                 # filas propias
+bsp_send(p±1, fila borde de S)      # lo que cada celda entrega a sus vecinas
 bsp_sync()
-leer_halos(E)
-actualizacion(P, E, Pn)     # omp parallel for
+leer_halos(S)
+actualizacion(P, I, E, S, Pn)       # filas propias
 P, Pn = Pn, P
 ```
 
-Hacen falta dos barreras: la emisión necesita los vecinos de P ya actualizados por la microescala, y la actualización necesita lo que emiten los vecinos (E). Las estadísticas del año viajan con los mensajes del superpaso siguiente.
+Hacen falta dos barreras: la emisión necesita los vecinos de P ya actualizados por la microescala, y la actualización necesita lo que entregan las vecinas (S). Basta mandar S: E e I sólo se usan en la propia celda.
 
-$$T_{\text{año}}^{A} = w_{\text{micro}} + w_{\text{disp}} + 2\,(2C\cdot G + L)$$
+$$T_{\text{año}}^{A} = w_{\text{micro}} + w_{\text{disp}} + 2(1+inc)\,n\cdot G + 2n\cdot G + 2L$$
 
-## Diseño B: halo de 2 filas, 1 superpaso por año
+## Diseño B: halo de 2 + inc filas, 1 superpaso por año
 
-Si cada procesador recibe **dos** filas de cada vecino, puede calcular por su cuenta la microescala y la emisión de la primera fila de halo. Así le basta una sola barrera al año, a cambio de recalcular 2 filas extra.
+Si cada procesador recibe **dos** filas de P de cada vecino (tres con inclusión) **antes** de la microescala, puede calcular por su cuenta la microescala, la inclusión y la emisión de las filas de halo que necesita. Le basta una sola barrera al año, a cambio de recalcular $2(2+inc)$ filas extra.
 
-$$T_{\text{año}}^{B} = w' + 4C\cdot G + L, \qquad w' > w_{\text{micro}} + w_{\text{disp}}$$
+```
+bsp_send(p±1, 2+inc filas borde de P); bsp_sync(); leer_halos(P)
+microescala(P)        # filas propias + todo el halo
+inclusion(P, I)       # filas propias ± 2
+emision(P, I, E, S)   # filas propias ± 1
+actualizacion(P, I, E, S, Pn); P, Pn = Pn, P
+```
 
-B conviene cuando L es grande frente al costo de recalcular 2C celdas. Comparar A y B con los G y L medidos localmente es uno de los experimentos, teniendo presente que esos valores subestiman el costo real de comunicar.
+$$T_{\text{año}}^{B} = w' + 2(2+inc)\,n\cdot G + L, \qquad w' > w_{\text{micro}} + w_{\text{disp}}$$
 
-**Ojo con la microescala en el diseño B:** es estocástica. Para que dos procesadores calculen igual la misma celda de borde, el RNG tiene que ser por contador (regla 3).
+B conviene cuando L es grande frente al costo de recalcular el halo. Ambos diseños exigen al menos `halo` filas propias por procesador (si no, el programa avisa y termina).
+
+**Ojo con la microescala en el diseño B:** es estocástica. Para que dos procesadores calculen igual la misma celda de borde, el RNG tiene que ser por contador (regla 3). Los tests (`make test-bsp`) comprueban que A y B, con 1, 2 y 3 procesadores, dan la misma grilla y las mismas series que el secuencial, bit a bit.
 
 ## Escalamiento
 
-- w baja como (R·C)/p, pero h = 2C (o 4C) y L no bajan. Con p grande, la comunicación y la sincronización pesan cada vez más.
+- w baja como (R·n)/p, pero h (del orden de n por superpaso) y L no bajan. Con p grande, la comunicación y la sincronización pesan cada vez más.
 - Dentro de cada procesador, OpenMP reduce w sin agregar mensajes ni barreras BSP.
 
 ## Desbalance de carga
@@ -96,14 +107,18 @@ Experimentos propuestos:
 
 - Bosque ocupado entero (carga pareja) contra un foco central (carga concentrada).
 - Medir w, h y la espera en la barrera de cada procesador.
-- Reparto cíclico de filas en vez de bloques.
+- *Descartado:* reparto cíclico de filas. Cada fila necesitaría como halo filas de otros dos procesadores, así que h crecería de O(n) a O(R·n/p) por superpaso.
 - Dentro de cada procesador, `schedule(dynamic)` de OpenMP contra el reparto estático.
 
 ## Experimentos de rendimiento
 
+**Tamaño base:** grilla de 256 × 256, 10 años, inicial `uniforme` (bosque ocupado entero), semilla 12345. En la máquina del equipo (i7-11370H) tarda ≈ 7 s con 1 hebra. Con 512 × 512 serían ≈ 28 s por corrida, demasiado para repetir cada punto 5 veces en todas las configuraciones.
+
 Todo se corre en una sola máquina multinúcleo. Eso fija el techo: el escalamiento llega hasta los **núcleos físicos** disponibles, y p × hebras nunca debe pasarse de ese número, porque en cuanto hay más procesos que núcleos el tiempo que se mide es de competencia por la CPU y la curva de speedup deja de significar algo.
 
-- Escalamiento fuerte de 1 núcleo hasta el máximo de la máquina: sólo OpenMP, sólo BSP e híbrido (por ejemplo 4 procesadores × 2 hebras en 8 núcleos).
+- Escalamiento fuerte de 1 núcleo hasta el máximo de la máquina: sólo OpenMP, sólo BSP e híbrido (4×1, 2×2, 1×4 en los 4 núcleos físicos).
+- **Afinidad:** OpenMP solo con `OMP_PLACES=cores OMP_PROC_BIND=close`. BSP con `mpirun --bind-to none -x OMP_NUM_THREADS` y **sin** `OMP_PROC_BIND`: con *binding* por defecto OpenMPI puede atar cada proceso a un núcleo y amontonar ahí sus hebras, y con `OMP_PROC_BIND` cada proceso ataría sus hebras a los mismos primeros núcleos.
+- Todo se reproduce con `scripts/experimentos.sh` (resultados en `resultados/benchmark/`).
 - Medición de G y L en la misma máquina, con la advertencia de más arriba.
 - Diseño A contra diseño B.
 - Conviene fijar la frecuencia de la CPU o al menos repetir cada medición varias veces y quedarse con la mediana: en un equipo de escritorio el turbo y el térmico mueven los tiempos más que el paralelismo.
@@ -116,7 +131,7 @@ Consecuencias:
 
 - El cómputo local se paraleliza con directivas OpenMP.
 - Las primitivas BSP (`bsp_send`, `bsp_sync`) vienen de la biblioteca.
-- El esqueleto está en C: cabeceras en `include/`, stubs en `src/`, ejecutables en `apps/` y un `Makefile` con los objetivos `make` (secuencial/OpenMP) y `make bsp` (BSPlib).
-- Halos con BSPlib, dos opciones: DRMA (`bsp_push_reg` + `bsp_put` directo al halo del vecino) o BSMP (`bsp_send` y, tras `bsp_sync`, `bsp_qsize`/`bsp_get_tag`/`bsp_move`), que es lo más parecido al pseudocódigo del curso.
+- Código: cabeceras en `include/`, implementación en `src/`, ejecutables en `apps/` y un `Makefile` con los objetivos `make` (secuencial/OpenMP), `make bsp` (BSPlib), `make test` y `make test-bsp`.
+- Halos con BSMP (`bsp_send` y, tras `bsp_sync`, `bsp_qsize`/`bsp_get_tag`/`bsp_move`), lo más parecido al pseudocódigo del curso. La alternativa DRMA (`bsp_push_reg` + `bsp_put`) no ahorra nada aquí: los halos son pocos mensajes grandes.
 - Tiempos: `omp_get_wtime()` dentro de cada procesador y `bsp_time()` entre procesadores. Nunca `clock()`, que suma el tiempo de todas las hebras.
 - No hay clúster: todo corre en una máquina local, con GCC (OpenMP viene incluido) y BSPonMPI sobre OpenMPI.

@@ -12,7 +12,21 @@ venv/
 # Salidas de simulación (se regeneran)
 resultados/*
 !resultados/.gitkeep
+# las mediciones del informe sí se versionan
+!resultados/benchmark/
 
 # Datos pesados (descargar aparte, ver docs/modelo.md)
 datos/*.tif
 datos/*.jpg
+
+# LaTeX
+informe/*.aux
+informe/*.log
+informe/*.out
+informe/*.toc
+informe/*.fls
+informe/*.fdb_latexmk
+informe/*.bbl
+informe/*.blg
+informe/*.synctex.gz
+.superpowers/

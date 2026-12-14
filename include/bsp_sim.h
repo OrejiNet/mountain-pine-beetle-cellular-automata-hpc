@@ -1,54 +1,65 @@
 /*
  * bsp_sim.h — simulación BSP + OpenMP con BSPlib (BSPonMPI sobre OpenMPI).
  *
- * Modelo BSP (Valiant 1990; material del curso, Prof. Marín):
- *   p procesadores con memoria local; el programa avanza en SUPERPASOS:
- *     1. cómputo local (aquí, con hebras OpenMP)
- *     2. comunicación
- *     3. barrera bsp_sync(): lo comunicado está disponible al empezar el
- *        superpaso siguiente
- *   Costo de un superpaso: w + h*G + L
+ * Modelo BSP (Valiant 1990): p procesadores con memoria local; el programa
+ * avanza en SUPERPASOS: cómputo local (aquí, con hebras OpenMP), comunicación
+ * y barrera bsp_sync(). Costo de un superpaso: w + h*G + L.
  *
- * Reparto: franjas de filas, una por procesador (bsp_pid()). Cada procesador
+ * Reparto: bloques de filas, uno por procesador (bsp_pid()). Cada procesador
  * tiene `halo` filas extra arriba y abajo; en los extremos del mapa quedan en 0.
+ * Halos con BSMP: bsp_send de las filas borde y, tras bsp_sync, bsp_qsize /
+ * bsp_get_tag / bsp_move (lo más parecido al pseudocódigo del curso).
  *
- * Dos formas de mandar los halos con BSPlib (elijan una y justifíquenla):
- *   a) DRMA: registrar la grilla con bsp_push_reg() y escribir las filas
- *      borde directamente en el halo del vecino con bsp_put().
- *   b) BSMP: bsp_send() de las filas borde y, después del bsp_sync(), leerlas
- *      con bsp_qsize() / bsp_get_tag() / bsp_move(). Es lo más parecido al
- *      pseudocódigo del curso (bsp_send / bsp_get_message).
+ * Con inc = 1 si hay inclusión estocástica, 0 si no (n = columnas):
+ * Diseño A (halo de P = 1 + inc): 2 superpasos por año
+ *   superpaso 1: microescala -> enviar 1+inc filas de P -> bsp_sync
+ *   superpaso 2: inclusión y emisión -> enviar 1 fila de S -> bsp_sync -> actualización
+ *   T_anio = w_micro + w_disp + 2(1+inc)n*G + 2n*G + 2L
+ * Diseño B (halo de P = 2 + inc): 1 superpaso por año, recalculando las filas de halo
+ *   enviar 2+inc filas de P -> bsp_sync -> microescala, inclusión y emisión
+ *   (propias + halo) -> actualización
+ *   T_anio = w' + 2(2+inc)n*G + L
  *
- * Diseño A (halo de 1 fila): 2 superpasos por año
- *   superpaso 1: microescala -> enviar halos de P -> bsp_sync
- *   superpaso 2: emision     -> enviar halos de E -> bsp_sync -> actualizacion
- *   T_anio = w_micro + w_disp + 2 * (2C*G + L)
- * Diseño B (halo de 2 filas): 1 superpaso por año, recalculando 2 filas extra
- *   T_anio = w' + 4C*G + L
+ * Ninguna llamada bsp_* ocurre dentro de una región omp parallel.
  */
 #ifndef MPB_BSP_SIM_H
 #define MPB_BSP_SIM_H
 
 #include "grilla.h"
 #include "params.h"
+#include "simulacion.h"
 
-/* Filas [*inicio, *fin) que le tocan al procesador pid, lo más parejo posible. TODO */
+/* Filas globales [*inicio, *fin) del procesador pid: bloques, los primeros
+ * filas % nprocs procesadores reciben una fila más. */
 void reparto_filas(int filas, int nprocs, int pid, int *inicio, int *fin);
 
-/* Manda las `halo` primeras filas propias al vecino de arriba y las `halo`
- * últimas al de abajo (con bsp_put o bsp_send). TODO */
-void enviar_halos(Grilla *A);
+/* bsp_send de las nfilas primeras filas propias a pid-1 y de las nfilas
+ * últimas a pid+1. id identifica la grilla en leer_halos. Devuelve los doubles
+ * enviados (para h). */
+long enviar_halos(const Grilla *A, int nfilas, int id);
 
-/* Sólo con BSMP: después de bsp_sync(), copia los mensajes recibidos al halo. TODO */
-void leer_halos(Grilla *A);
+/* Tras bsp_sync(): copia cada mensaje de halo al halo de grillas[id]. */
+void leer_halos(Grilla *const *grillas, int ngrillas, int nfilas);
+
+/* Métricas acumuladas de un procesador. */
+typedef struct {
+    double w;           /* segundos de cómputo local */
+    double espera;      /* segundos dentro de bsp_sync() */
+    double t_total;     /* segundos del bucle de años */
+    long h;             /* doubles enviados en total */
+    int filas;          /* filas propias */
+} MetricasBSP;
 
 /*
- * Simulación completa dentro de la región SPMD (entre bsp_begin y bsp_end).
- * diseno = 'A' o 'B'. El procesador 0 junta el resultado final.
- * Registrar por procesador y superpaso: w (cómputo), h (celdas enviadas) y
- * el tiempo de espera en bsp_sync(), para el análisis de costo y desbalance.
- * TODO
+ * Simulación completa; la llaman todos los procesadores dentro de la región
+ * SPMD (entre bsp_begin y bsp_end). diseno = 'A' o 'B'.
+ * En pid 0: final0 recibe la grilla global final (se crea con halo 1),
+ * r0 las series y tiempos (t_total = máximo entre procesadores) y m_todos
+ * (arreglo de bsp_nprocs()) las métricas de cada procesador. En los demás
+ * procesadores pueden ser NULL. Devuelve 0, o -1 en todos los procesadores
+ * si el reparto no alcanza para el halo o la condición inicial falla.
  */
-int simular_bsp(const Params *p, char diseno, const char *inicial, const char *salida);
+int simular_bsp(const Params *p, char diseno, const char *inicial, Grilla *final0,
+                Resultado *r0, MetricasBSP *m_todos);
 
 #endif

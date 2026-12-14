@@ -1,0 +1,9 @@
+modo,inicial,schedule,inclusion,tiempo_s
+hebras,uniforme,static,1,7.041
+bsp,uniforme,static,1,6.588
+hibrido,uniforme,static,1,6.006
+ab,uniforme,static,1,6.576
+ab,uniforme,static,0,5.320
+desbalance,uniforme,static,1,5.734
+desbalance,mancha,static,1,0.478
+desbalance,mancha,dynamic,1,0.569

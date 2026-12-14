@@ -1,0 +1,5 @@
+modo,procesadores,hebras,diseno,inicial,schedule,inclusion,tiempo_s,speedup,eficiencia,w_max,w_min,espera_max
+hebras,1,1,S,uniforme,static,1,6.576000,1.0000,1.0000,,,
+hebras,1,2,S,uniforme,static,1,3.517379,1.8696,0.9348,,,
+hebras,1,4,S,uniforme,static,1,1.852415,3.5500,0.8875,,,
+hebras,1,8,S,uniforme,static,1,1.220814,5.3866,0.6733,,,

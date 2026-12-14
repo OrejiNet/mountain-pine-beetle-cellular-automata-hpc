@@ -1,0 +1,5 @@
+inicial,schedule,inclusion,mediana_s,n,min_s,max_s
+mancha,dynamic,1,0.569000,1,0.569000,0.569000
+mancha,static,1,0.478000,1,0.478000,0.478000
+uniforme,static,0,5.320000,1,5.320000,5.320000
+uniforme,static,1,6.576000,5,5.734000,7.041000
