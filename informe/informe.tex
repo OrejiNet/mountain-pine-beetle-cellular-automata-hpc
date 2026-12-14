@@ -1,0 +1,346 @@
+% Informe del laboratorio — Computación Paralela, USACH / DIINF
+% Compilar:  cd informe && latexmk -pdf informe.tex
+% Las cifras y tablas de resultados se generan desde resultados/benchmark con
+%   ../.venv/bin/python ../scripts/tablas_informe.py   (escribe resultados.tex)
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figuras/}{../docs/img/}}
+\decimalpoint
+\emergencystretch=3em   % evita líneas que se salen del margen con texto en \texttt
+
+\definecolor{usachazul}{HTML}{00A499}
+\definecolor{usachnaranjo}{HTML}{EA7600}
+\definecolor{gris}{HTML}{666666}
+
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, keepspaces=true,
+        frame=single, rulecolor=\color{gris!50}, xleftmargin=1em, framexleftmargin=0.5em,
+        literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {±}{{$\pm$}}1}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gris} Computación Paralela --- USACH / DIINF}
+\fancyhead[R]{\small\color{gris} Autómata celular del escarabajo del pino}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Datos de la portada: revisar antes de entregar.
+\newcommand{\curso}{Computación Paralela}
+\newcommand{\profesor}{Prof.\ Marín}
+\newcommand{\fechaentrega}{21 de diciembre de 2026}
+
+\input{resultados.tex}
+
+\begin{document}
+
+% ------------------------------------------------------------------ portada
+\begin{titlepage}
+  \thispagestyle{empty}
+  \noindent
+  \begin{minipage}[c]{0.49\textwidth}
+    \includegraphics[height=2.2cm,width=\linewidth,keepaspectratio]{logo-usach-fing.png}%
+  \end{minipage}%
+  \begin{minipage}[c]{0.49\textwidth}
+    \raggedleft\includegraphics[height=2.2cm,width=\linewidth,keepaspectratio]{logo-usach-diinf.png}
+  \end{minipage}
+
+  \vspace{1.2cm}
+  \begin{center}
+    {\large\textsc{Universidad de Santiago de Chile}}\\[0.2cm]
+    {\large Facultad de Ingeniería}\\[0.1cm]
+    {\large Departamento de Ingeniería Informática}\\[2.2cm]
+
+    {\color{usachazul}\rule{\linewidth}{1.2pt}}\\[0.5cm]
+    {\LARGE\bfseries Simulación paralela de la expansión del\\[0.15cm]
+     escarabajo del pino de montaña}\\[0.4cm]
+    {\large Autómata celular estocástico multiescala con BSP (BSPonMPI) y OpenMP}\\[0.3cm]
+    {\color{usachazul}\rule{\linewidth}{1.2pt}}\\[2cm]
+
+    {\large Laboratorio de \curso}\\[2.5cm]
+  \end{center}
+
+  \begin{flushright}
+    \begin{tabular}{rl}
+      \textbf{Integrantes:} & Cristopher Angulo\\
+                            & Estrella Parraguez\\
+                            & Pablo Figueroa\\[0.3cm]
+      \textbf{Profesor:}    & \profesor\\[0.3cm]
+      \textbf{Fecha:}       & \fechaentrega
+    \end{tabular}
+  \end{flushright}
+
+  \vfill
+  \begin{center}\small Santiago, Chile\end{center}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ------------------------------------------------------------------ resumen
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+
+Implementamos en C el autómata celular estocástico multiescala de Liu y Estep~\cite{liu2025},
+que simula la expansión del escarabajo del pino de montaña (\emph{Dendroctonus ponderosae}) sobre
+una grilla hexagonal, y lo paralelizamos de forma híbrida: superpasos BSP entre procesos con
+BSPonMPI~\cite{bsponmpi} (memoria distribuida) y hebras OpenMP dentro de cada proceso (memoria
+compartida). Gracias a un generador de números aleatorios por contador y a sumas en orden fijo,
+las versiones secuencial, OpenMP y BSP producen resultados \emph{idénticos bit a bit} para
+cualquier número de hebras y procesos, lo que verificamos con tests automáticos. Comparamos dos
+diseños BSP: A (halo angosto, dos superpasos por año) y B (halo ancho, un superpaso por año con
+cómputo redundante). En la máquina de prueba (4 núcleos físicos) alcanzamos un speedup de
+\SpOMPcuatro{} con 4 hebras OpenMP y de \SpBSPcuatro{} con 4 procesos BSP; medimos
+$G = \GsendCuatroNs$~ns por \emph{double} y $L = \LsendCuatroUs$~\textmu s con $p=4$. Por último,
+calibramos dos parámetros de dispersión contra el patrón real de la figura~26 del paper con el mismo problema
+inverso estocástico que sus autores, corriendo \CalSimulaciones{} simulaciones en paralelo: como en el paper,
+$\gamma_1$ no queda determinado por los datos y $\varphi$ sí, aunque su valor depende de la edad supuesta de la
+infestación.
+
+% ------------------------------------------------------------------ introducción
+\section{Introducción}
+
+El escarabajo del pino de montaña es un insecto nativo de los bosques de pino del oeste de
+Norteamérica que, en brotes epidémicos, ataca en masa a los árboles y provoca su muerte en
+grandes extensiones. Liu y Estep~\cite{liu2025} proponen modelar su dispersión con un
+\emph{autómata celular estocástico multiescala}: cada celda de una grilla hexagonal guarda la
+densidad de escarabajos $\pi \in [0,1]$; dentro de cada celda la población evoluciona con un
+proceso de nacimiento y muerte (microescala) y entre celdas vecinas se dispersa según reglas
+probabilísticas (macroescala).
+
+El costo está dominado por la microescala: con los parámetros del paper, cada celda simula
+$M \times N = 20 \times 100 = 2000$ pasos estocásticos por año. Como cada celda sólo depende de sus
+vecinas, el problema es un \emph{stencil} y se presta a la paralelización. Los objetivos de este
+laboratorio son:
+\begin{enumerate}
+  \item implementar el modelo de forma correcta y reproducible;
+  \item paralelizarlo con OpenMP y con BSP (BSPonMPI), por separado y de forma híbrida;
+  \item comparar dos diseños BSP con el modelo de costo $w + hG + L$~\cite{valiant1990};
+  \item medir el escalamiento, los parámetros $G$ y $L$ de la máquina y el efecto del desbalance de carga; y
+  \item calibrar parámetros del modelo contra datos reales, como en el paper.
+\end{enumerate}
+
+% ------------------------------------------------------------------ modelo
+\section{El modelo}
+\label{sec:modelo}
+
+\subsection{Grilla y estado}
+
+El dominio es una grilla hexagonal de $R$ filas por $n$ columnas, con hexágonos de lado plano
+arriba (\emph{flat-top}) y las columnas impares desplazadas media celda hacia abajo. Cada celda
+tiene 6 vecinas; cuáles son depende de la paridad de su columna (figura~\ref{fig:vecindad}). La
+vecindad completa $V(x)$ son 7 celdas: la celda y sus 6 vecinas. Usamos $n$ para las columnas
+porque $C$ es la capacidad de carga del modelo.
+
+\begin{figure}[H]
+  \centering
+  \begin{tabular}{c@{\hspace{2cm}}c}
+    \textbf{columna par $j$} & \textbf{columna impar $j$}\\[0.2cm]
+    $\begin{array}{ccc}
+      (i-1,j-1) & (i-1,j) & (i-1,j+1)\\
+      (i,j-1)   & (i,j)   & (i,j+1)\\
+                & (i+1,j) &
+    \end{array}$
+    &
+    $\begin{array}{ccc}
+                & (i-1,j) & \\
+      (i,j-1)   & (i,j)   & (i,j+1)\\
+      (i+1,j-1) & (i+1,j) & (i+1,j+1)
+    \end{array}$
+  \end{tabular}
+  \caption{Las 6 vecinas de la celda $(i,j)$ según la paridad de su columna (columnas impares
+    bajadas media celda). Como el reparto entre procesos es por filas, la paridad de la columna no
+    cambia entre procesos y la fila global no influye en la vecindad.}
+  \label{fig:vecindad}
+\end{figure}
+
+\subsection{Un año de simulación}
+
+\paragraph{1. Microescala.} Cada celda corre $M$ réplicas de un proceso de nacimiento y muerte de
+$N$ pasos ($\Delta\tau = 1/N$) desde $X(0) = \operatorname{round}(\pi C)$, con
+\begin{equation}
+  P(n \to n+1) = b\,n\Bigl(1 - \frac{n}{C}\Bigr)\Delta\tau, \qquad P(n \to n-1) = d\,n\,\Delta\tau,
+\end{equation}
+y la nueva densidad es el promedio $\pi \leftarrow \frac{1}{M}\sum_{\ell} X_\ell(1)/C$. El equilibrio es
+$\pi^* = 1 - d/b = 0{,}8$, que verificamos con un test.
+
+\paragraph{2. Inclusión.} Con $w$ el número de vecinas afectadas ($\pi>0$), más 1 si la celda está
+afectada, y $d_{\max}$ la mayor diferencia de densidad con sus vecinas, la celda participa en la
+dispersión con probabilidad $p_I = \frac{w}{1+w}\,d_{\max}$ (ec.~2.1 de~\cite{liu2025}).
+
+\paragraph{3. Emisión.} Para cada celda incluida, con $m$ incluidas en $V(x)$ y $\bar\pi$ la media
+sobre ellas: si $\pi_x \ge \bar\pi_x$, emite $e_x = \gamma_1(\pi_x - \bar\pi_x)$ y entrega
+$s_x = \gamma_2 e_x/m$ a cada incluida de su vecindad (también a sí misma).
+
+\paragraph{4. Actualización.} Cada celda junta lo que le llega, $\ell_x = \sum_{k\in V(x)} s_k$. Una
+contribuyente queda en $\pi_x - e_x + \ell_x$. Una no contribuyente que recibe sobrevive a la
+dispersión con probabilidad
+\begin{equation}
+  p_S = \varphi + \rho\,\frac{4}{\pi}\arctan(\pi_x + \ell_x), \qquad \varphi + \rho \le 1,
+\end{equation}
+y queda en $\pi_x + \ell_x$; si no, queda en 0 (ec.~2.3 de~\cite{liu2025}). Al final se trunca a 1.
+
+\paragraph{Frontera.} Absorbente: fuera del mapa hay celdas auxiliares con densidad 0 que reciben su
+parte de las celdas del borde pero nunca emiten. En el código son el relleno de los arreglos.
+
+Los parámetros son los de la Tabla~2 del paper: $b=1$, $d=0{,}2$, $C=100$, $N=100$, $M=20$,
+$\gamma_1=\gamma_2=0{,}8$, $\varphi=\rho=1/3$.
+
+\subsection{Decisiones y diferencias con el paper}
+
+\begin{enumerate}
+  \item \textbf{Vecindad local.} El paper promedia sobre \emph{vecindades de interacción}: grupos de
+    celdas afectadas separadas por hasta dos celdas vacías, que pueden cruzar todo el mapa. Eso no es
+    un stencil y no admite halos de ancho fijo. Usamos la vecindad de 7 celdas; es la principal
+    diferencia con el paper y cambia la dinámica en manchas grandes (la media es local, no de toda la
+    mancha).
+  \item \textbf{Inclusión y supervivencia como en el paper}, con opciones para apagarlas
+    (\texttt{--sin-inclusion}, \texttt{--supervivencia nuevas}).
+  \item \textbf{$p_S$ con el factor $4/\pi$}, evaluada en la densidad tras recibir, como en el ejemplo
+    de la §2.1.8 del paper.
+  \item \textbf{Sin estacionalidad}, y $X(0)=\operatorname{round}(\pi C)$.
+\end{enumerate}
+
+La figura~\ref{fig:mapa} muestra una simulación desde un foco: la infestación avanza como una mancha
+irregular, sin la forma hexagonal que dejaría un autómata determinista.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.46\textwidth}
+    \includegraphics[width=\linewidth]{mapa.pdf}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.52\textwidth}
+    \includegraphics[width=\linewidth]{series.pdf}
+  \end{subfigure}
+  \caption{Izquierda: densidad tras \MapaAnios{} años desde un foco central en una grilla de
+    \MapaFilas$\times$\MapaFilas. Derecha: población y celdas infestadas por año en la misma corrida.}
+  \label{fig:mapa}
+\end{figure}
+
+% ------------------------------------------------------------------ diseño paralelo
+\section{Diseño paralelo}
+\label{sec:diseno}
+
+\subsection{Tres reglas para que el paralelismo no cambie el resultado}
+
+\begin{enumerate}
+  \item \textbf{Doble buffer.} La actualización lee $P$ (año $t$) y escribe $P_n$ (año $t+1$); al final se
+    intercambian los punteros. Sin esto una celda podría leer una vecina ya actualizada.
+  \item \textbf{Gather, no scatter.} Cada celda \emph{suma} lo que le entregan sus vecinas ($\ell_x$) en vez de
+    \emph{empujar} su emisión hacia ellas. Cada hebra escribe sólo sus celdas: no hay condiciones de carrera
+    ni candados.
+  \item \textbf{Números aleatorios por contador.} Cada número sale de un hash
+    (SplitMix64~\cite{steele2014}, en la línea de~\cite{salmon2011}) de (semilla, año, celda global,
+    flujo). La celda $(i,j)$ usa siempre los mismos números, la calcule quien la calcule: el resultado no
+    depende del número de hebras ni de procesos. Las sumas globales (población, celdas infestadas) se hacen
+    por fila y luego en serie en orden de filas, nunca con \texttt{reduction} sobre \emph{doubles}.
+\end{enumerate}
+
+Con estas reglas, los tests comprueban con \texttt{memcmp} que OpenMP (1, 4 y 8 hebras, \texttt{static} y
+\texttt{dynamic}) y BSP (1, 2 y 3 procesos, diseños A y B, con y sin inclusión, y en modo híbrido) dan la
+misma grilla y las mismas series que la versión secuencial.
+
+\subsection{OpenMP}
+
+{\sloppy Cada regla recorre las filas con \texttt{\#pragma omp parallel for}. La microescala
+usa \texttt{schedule(runtime)} para poder comparar \texttt{static} y \texttt{dynamic}: las celdas vacías se saltan,
+así que con una infestación concentrada el trabajo por fila es muy desigual.\par}
+
+\subsection{BSP con BSPonMPI}
+
+La grilla se reparte en bloques de filas, uno por proceso, y cada proceso guarda filas de halo arriba y
+abajo. En los extremos del mapa el halo queda en 0 (frontera absorbente). Los halos se mandan con
+BSMP~---\texttt{bsp\_send} de las filas borde y, tras \texttt{bsp\_sync}, \texttt{bsp\_qsize},
+\texttt{bsp\_get\_tag} y \texttt{bsp\_move}---, que es lo más parecido al pseudocódigo del curso.
+
+\paragraph{Ancho del halo.} La emisión de una celda necesita saber qué vecinas están incluidas, y la inclusión
+de una vecina depende de \emph{sus} vecinas: con inclusión ($inc = 1$) hace falta una fila más de $P$.
+
+\paragraph{Diseño A} (halo de $1+inc$ filas, dos superpasos por año):
+\begin{lstlisting}
+superpaso 1: microescala(P) -> bsp_send(p±1, 1+inc filas de P) -> bsp_sync
+superpaso 2: inclusión, emisión -> bsp_send(p±1, 1 fila de S) -> bsp_sync
+             actualización -> intercambiar(P, Pn)
+\end{lstlisting}
+\begin{equation}
+  T^{A}_{\text{año}} = w_{\text{micro}} + w_{\text{disp}} + 2(1+inc)\,n\,G + 2n\,G + 2L .
+\end{equation}
+
+\paragraph{Diseño B} (halo de $2+inc$ filas, un superpaso por año): cada proceso recibe el halo \emph{antes} de la
+microescala y recalcula por su cuenta la microescala, la inclusión y la emisión de las filas de halo que
+necesita. Ahorra una barrera a cambio de cómputo redundante; es posible sólo porque el RNG por contador
+hace que dos procesos obtengan lo mismo para la misma celda.
+\begin{equation}
+  T^{B}_{\text{año}} = w' + 2(2+inc)\,n\,G + L, \qquad w' = w_{\text{micro}} + w_{\text{disp}} + w_{\text{halo}} .
+\end{equation}
+Los dos diseños envían la misma cantidad de datos, $(4+2\,inc)\,n$ \emph{doubles} por año, así que B conviene
+sólo si $L$ es grande frente a $w_{\text{halo}}$ (cómputo de hasta $2(2+inc)n$ celdas extra). Ambos diseños exigen al menos \emph{halo} filas propias por proceso; si no, el programa avisa y termina.
+
+\paragraph{Híbrido.} Dentro de cada proceso BSP las reglas usan las hebras OpenMP. Ninguna llamada
+\texttt{bsp\_*} ocurre dentro de una región paralela.
+
+% ------------------------------------------------------------------ metodología
+\section{Metodología experimental}
+
+\begin{itemize}
+  \item \textbf{Máquina:} \Maquina, WSL2 sobre Windows, GCC~15.2 (\texttt{-O2}), OpenMPI~5 y
+    BSPonMPI~1.x compilado localmente.
+  \item \textbf{Problema base:} grilla de $256\times256$, 10 años, bosque completamente ocupado con densidades
+    al azar en $[0{,}2;\,0{,}8]$ (carga pareja), inclusión activada, semilla fija.
+  \item \textbf{Repeticiones:} una corrida de calentamiento descartada y la mediana de 5 corridas. El tiempo es el
+    del bucle de años (\texttt{omp\_get\_wtime} / \texttt{bsp\_time}), sin E/S.
+  \item \textbf{Speedup} respecto a la versión secuencial con 1 hebra y la misma configuración del modelo, usando
+    como base la mediana de todas las corridas secuenciales de la campaña (ver la variación entre corridas en la
+    sección~\ref{sec:escala}); \textbf{eficiencia} = speedup / núcleos usados.
+  \item \textbf{Afinidad:} OpenMP con un lugar por núcleo físico, dejando al final el núcleo 0 (que en WSL2 atiende
+    al sistema), y \texttt{OMP\_PROC\_BIND=close}; BSP con
+    \texttt{mpirun --bind-to none} y sin \texttt{OMP\_PROC\_BIND} (así OpenMPI no amontona las hebras de un
+    proceso en un núcleo).
+  \item \textbf{Límite:} $p \times \text{hebras} \le 4$ núcleos físicos. Con 8 hebras se usa
+    \emph{hyperthreading} y se reporta aparte.
+  \item \textbf{Calibración:} grilla de $30\times30$, \CalMuestras{} muestras de $(\gamma_1,\varphi)$ $\times$
+    \CalReplicas{} réplicas, 70 años, con el programa \texttt{calibrar} (OpenMP sobre las simulaciones); todo se
+    reproduce con \texttt{scripts/calibracion.sh} (sección~\ref{sec:calibracion}).
+\end{itemize}
+
+\paragraph{Una base secuencial honesta.} En las primeras mediciones, dos hebras en el \emph{mismo} núcleo físico
+rendían el doble que una. Eso indicaba que una sola hebra no aprovechaba el núcleo: cada réplica de la
+microescala es una cadena de operaciones dependientes con saltos impredecibles. Reescribimos el bucle para
+avanzar las $M$ réplicas juntas, sin saltos (con los mismos números aleatorios y el mismo resultado bit a
+bit), y el tiempo secuencial bajó a cerca de la mitad. Sin esa corrección, los speedups habrían salido
+superlineales por una mala base y no por el paralelismo.
+
+\paragraph{Advertencia sobre $G$ y $L$.} Todos los procesos BSP corren en la misma máquina: los mensajes van por
+memoria compartida, no por una red. $G$ y $L$ salen mucho más chicos que en un clúster, así que la
+comparación de diseños queda inclinada hacia el que ahorra cómputo y no hacia el que ahorra mensajes.
+
+% ------------------------------------------------------------------ resultados
+\section{Resultados}
+
+\input{discusion.tex}
+
+% ------------------------------------------------------------------ conclusiones
+\section{Conclusiones}
+
+\input{conclusiones.tex}
+
+\bibliographystyle{plainnat}
+\bibliography{referencias}
+
+\end{document}

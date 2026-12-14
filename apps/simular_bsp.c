@@ -1,55 +1,107 @@
 /*
  * simular_bsp.c — simulación BSP + OpenMP con BSPlib (BSPonMPI).
  *
- * Uso previsto (todo en la misma máquina; p * hebras <= núcleos físicos):
- *   mpirun -np 4 ./build/simular_bsp --filas 800 --cols 800 --diseno A
- *   OMP_NUM_THREADS=2 mpirun -np 4 ./build/simular_bsp --diseno B
+ * Todo en la misma máquina; p * hebras <= núcleos físicos:
+ *   mpirun --bind-to none -np 4 ./build/simular_bsp --filas 256 --cols 256 --diseno A
+ *   OMP_NUM_THREADS=2 mpirun --bind-to none -x OMP_NUM_THREADS -np 2 ./build/simular_bsp --diseno B
  *
- * Opciones previstas: las de simular, más
- *   --diseno A|B     A: halo de 1 fila, 2 superpasos/año. B: halo de 2 filas, 1 superpaso/año.
- *
- * Estructura estándar de un programa BSPlib: bsp_init() con la función SPMD,
- * y dentro de ella bsp_begin(p) ... bsp_end().
+ * Opciones: las de simular (ver cli.h) más --diseno A|B. El procesador 0
+ * escribe final.csv, series.csv y resumen.json (con las métricas w, h y
+ * espera en bsp_sync de cada procesador) e imprime t_total=<segundos>.
  */
 #include <stdio.h>
 #include <string.h>
 #include <bsp.h>
 
-#include "params.h"
 #include "bsp_sim.h"
-#include "pendiente.h"
+#include "cli.h"
+#include "io.h"
+#include "params.h"
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
+#define MAX_PROCS 256
 
 static int g_argc;
 static char **g_argv;
+static int g_rc = 0;
+
+typedef struct {
+    const MetricasBSP *m;
+    int np;
+} DatosMetricas;
+
+static void escribir_metricas(FILE *f, void *datos)
+{
+    const DatosMetricas *d = datos;
+    fprintf(f, ",\n  \"metricas\": [");
+    for (int q = 0; q < d->np; q++)
+        fprintf(f, "%s\n    {\"pid\": %d, \"filas\": %d, \"w\": %.9g, \"espera\": %.9g, "
+                   "\"t_total\": %.9g, \"h\": %ld}",
+                q ? "," : "", q, d->m[q].filas, d->m[q].w, d->m[q].espera, d->m[q].t_total,
+                d->m[q].h);
+    fprintf(f, "\n  ]");
+}
 
 static void spmd(void)
 {
     bsp_begin(bsp_nprocs());
+    const int pid = bsp_pid(), np = bsp_nprocs();
 
     Params p = PARAMS_POR_DEFECTO;
-    (void)p;
-    (void)g_argc;
-    (void)g_argv;
+    Opciones o = {.inicial = "centro", .salida = "resultados", .diseno = 'A'};
+    int c = cli_leer(g_argc, g_argv, &p, &o, 1);    /* todos leen lo mismo */
+    if (c != 0 || np > MAX_PROCS) {
+        if (c == 1 && pid == 0)
+            cli_ayuda(g_argv[0], 1);
+        if (np > MAX_PROCS && pid == 0)
+            fprintf(stderr, "a lo más %d procesadores\n", MAX_PROCS);
+        g_rc = c == 1 ? 0 : 2;
+        bsp_end();
+        return;
+    }
 
-    /* TODO:
-     *   1. leer argumentos (g_argc, g_argv), incluido --diseno
-     *   2. simular_bsp(&p, diseno, inicial, salida)
-     *   3. el procesador 0 imprime w, h y la espera en bsp_sync() de cada uno
-     */
-    PENDIENTE("spmd de simular_bsp");
+    static MetricasBSP m[MAX_PROCS];
+    Grilla final0;
+    Resultado r0;
+    if (simular_bsp(&p, o.diseno, o.inicial, &final0, &r0, m) != 0) {
+        g_rc = 1;
+        bsp_end();
+        return;
+    }
 
+    if (pid == 0) {
+        int hebras = 1;
+#ifdef _OPENMP
+        hebras = omp_get_max_threads();
+#endif
+        DatosMetricas d = {m, np};
+        char ruta[4200];
+        int err = crear_carpeta(o.salida);
+        snprintf(ruta, sizeof ruta, "%s/final.csv", o.salida);
+        err |= guardar_csv(&final0, ruta);
+        snprintf(ruta, sizeof ruta, "%s/series.csv", o.salida);
+        err |= guardar_series(&r0, p.anios, ruta);
+        snprintf(ruta, sizeof ruta, "%s/resumen.json", o.salida);
+        err |= guardar_resumen(&p, &r0, hebras, np, o.diseno, ruta, escribir_metricas, &d);
+        printf("t_total=%.6f\n", r0.t_total);
+        for (int q = 0; q < np; q++)
+            printf("  pid %d: filas=%d w=%.4f s, espera=%.4f s, h=%ld doubles\n",
+                   q, m[q].filas, m[q].w, m[q].espera, m[q].h);
+        grilla_liberar(&final0);
+        resultado_liberar(&r0);
+        g_rc = err ? 1 : 0;
+    }
     bsp_end();
 }
 
 int main(int argc, char **argv)
 {
-    if (argc > 1 && strcmp(argv[1], "--help") == 0) {
-        puts("Uso: mpirun -np P simular_bsp [opciones de simular] [--diseno A|B]");
-        return 0;
-    }
     g_argc = argc;
     g_argv = argv;
     bsp_init(spmd, argc, argv);
     spmd();
-    return 0;
+    return g_rc;
 }

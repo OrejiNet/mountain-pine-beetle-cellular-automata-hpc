@@ -1,0 +1,4 @@
+modo,procesadores,hebras,diseno,inicial,schedule,inclusion,tiempo_s,speedup,eficiencia,w_max,w_min,espera_max
+hibrido,4,1,A,uniforme,static,1,1.837658,3.5785,0.8946,1.717680,1.672353,0.165063
+hibrido,2,2,A,uniforme,static,1,1.764505,3.7268,0.9317,1.708302,1.700123,0.064368
+hibrido,1,4,A,uniforme,static,1,1.841290,3.5714,0.8929,1.840981,1.840981,0.000302

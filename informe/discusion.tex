@@ -1,0 +1,244 @@
+% Sección de resultados: las cifras vienen de resultados.tex (scripts/tablas_informe.py).
+
+\subsection{Corrección}
+
+Antes de medir verificamos que el paralelismo no cambia el resultado. Los tests (\texttt{make test},
+\texttt{make test-bsp}) comparan con \texttt{memcmp} la grilla final y las series de la versión secuencial
+contra OpenMP con 1 y 4 hebras (\texttt{static} y \texttt{dynamic}) y con 8 hebras sobre una grilla de 3 filas
+(más hebras que filas) y contra
+BSP con 1, 2 y 3 procesos, diseños A y B, con y sin inclusión y en modo híbrido $2\times2$. Todas coinciden
+bit a bit. Para asegurarnos de que el test de BSP detecta errores, lo probamos con una mutación: enviando
+una fila de halo menos de lo necesario, el test falla con inclusión (como debe) y pasa sin ella (donde
+una fila basta). Durante el desarrollo, ese mismo test encontró un error real en el diseño B: el rango
+de filas en que se calculaba la inclusión dejaba sin calcular la fila más externa del halo.
+
+También verificamos el modelo: sólo con la microescala, una celda converge a $\pi \approx 0{,}80 = 1 - d/b$; sin
+pérdidas ni sorteos la dispersión conserva la masa; las densidades se mantienen en $[0,1]$; y la frecuencia de
+inclusión de una celda aislada coincide con $p_I$.
+
+\subsection{Escalamiento fuerte}
+\label{sec:escala}
+
+La tabla~\ref{tab:escala} y la figura~\ref{fig:escala} muestran el escalamiento en el problema base
+($256\times256$, 10 años). La versión secuencial tarda \TSecuencial~s. Con 4 núcleos, OpenMP llega a un speedup
+de \SpOMPcuatro{} (eficiencia \EfOMPcuatro) y BSP con 4 procesos a \SpBSPcuatro{} (eficiencia \EfBSPcuatro).
+Las tres combinaciones híbridas con 4 núcleos ($4\times1$, $2\times2$, $1\times4$) quedan en el mismo rango
+(\SpHibCuatroxuno, \SpHibDosxdos{} y \SpHibUnoxcuatro). En esta máquina no hay diferencia apreciable entre
+repartir el trabajo con procesos o con hebras: el costo está dominado por la microescala, que es local, y la
+comunicación es pequeña (sección~\ref{sec:gl}).
+
+\begin{table}[H]
+  \centering
+  \caption{Escalamiento fuerte, grilla $256\times256$, 10 años, bosque ocupado entero (mediana de 5 corridas).
+    El speedup es respecto a la versión secuencial con 1 hebra. HT: más hebras que núcleos físicos (\emph{hyperthreading}).}
+  \label{tab:escala}
+  \TablaEscala
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{escala.pdf}
+  \caption{Speedup y eficiencia contra núcleos usados. La línea punteada vertical marca los 4 núcleos
+    físicos; las configuraciones híbridas usan los mismos 4 núcleos y se separan un poco en el eje
+    horizontal para que se vean.}
+  \label{fig:escala}
+\end{figure}
+
+\paragraph{Variación entre corridas.} En la máquina de prueba (WSL2 sobre un portátil) el tiempo de una misma corrida
+secuencial varía cerca de $\pm 10$\,\% según el momento: en esta campaña, las \BaseN{} mediciones de la base
+fueron de \BaseMin~s a \BaseMax~s. Para que los speedups de distintos experimentos sean comparables, todos se
+calculan contra la mediana de esas bases (\texttt{scripts/base\_comun.py}). Por la misma razón, diferencias
+menores al 10\,\% no son significativas: BSP con 1 proceso (\TBSPuno~s) aparece \BSPunoMasRapido\,\% más rápido que la
+versión secuencial aunque ejecuta exactamente el mismo código de máquina (lo comprobamos comparando los objetos
+compilados), y al alternar las dos corridas una tras otra la diferencia cambia de signo. Medido contra su propia
+corrida de 1 proceso, BSP con 4 procesos da un speedup de \SpBSPcuatroRel.
+
+La eficiencia baja con 4 núcleos aunque casi no hay comunicación. La causa más
+probable es la frecuencia del procesador: con un solo núcleo activo el \emph{turbo} lo lleva a su frecuencia
+máxima, y con los 4 activos la frecuencia baja por consumo y temperatura. Con 8 hebras (dos por núcleo
+físico) OpenMP todavía mejora a \SpOMPocho, porque la microescala deja huecos en la unidad de cómputo que la
+segunda hebra de cada núcleo aprovecha. Esa mejora no es escalamiento: son 4 núcleos, no 8.
+
+\subsection{Parámetros $G$ y $L$}
+\label{sec:gl}
+
+Medimos $G$ y $L$ con dos patrones de comunicación (tabla~\ref{tab:gl}, figura~\ref{fig:gl}). Con
+\texttt{bsp\_put} de una palabra a la vez, como el programa \emph{bspbench} de Bisseling~\cite{bisseling2020}, cada
+palabra cuesta $G \approx \GputCuatroNs$~ns con $p=4$, unos \GputCuatroFlops{} flops: es el costo fijo de cada
+mensaje en BSPonMPI, no el ancho de banda. Con \texttt{bsp\_send} de bloques grandes, que es lo que hacen los
+halos del simulador, $G$ baja a \GsendCuatroNs~ns por \emph{double} (\GsendCuatroFlops{} flops), y
+$L = \LsendCuatroUs$~\textmu s. En ese caso el ajuste lineal es pobre ($R^2$ bajo) porque $G\,h$ es pequeño
+frente a $L$ y al ruido: en una sola máquina, mandar datos es casi gratis.
+
+\begin{table}[H]
+  \centering
+  \caption{$G$ y $L$ medidos con BSPonMPI en la máquina local. $L = T(0)$ (superpaso vacío) y $G$ es la pendiente
+    de $T(h) - L$ por mínimos cuadrados. En flops, con la tasa de un DAXPY medida en el proceso 0.}
+  \label{tab:gl}
+  \TablaGL
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{gl.pdf}
+  \caption{Tiempo de un superpaso contra $h$ (doubles enviados por proceso) y el ajuste $T(h) = G\,h + L$.}
+  \label{fig:gl}
+\end{figure}
+
+Con estos valores, la comunicación de un año del problema base ($h \approx 6n = 1536$ doubles por proceso y
+dos barreras en el diseño A) cuesta del orden de \textbf{decenas de microsegundos}, frente a cientos de
+milisegundos de cómputo por año. Eso explica que BSP escale igual que OpenMP en esta máquina.
+
+\subsection{Diseño A contra diseño B}
+
+En los dos diseños cada proceso manda la misma cantidad de datos por año: $(4 + 2\,inc)\,n$ \emph{doubles}. La
+diferencia es que B ahorra una barrera ($L$) y a cambio recalcula las filas de halo. El modelo BSP predice
+entonces
+\begin{equation}
+  T_B - T_A \approx \text{años} \times \bigl(\text{filas extra} \times w_{\text{fila}} - L\bigr),
+\end{equation}
+con $w_{\text{fila}} \approx \WFilaMs$~ms (tiempo secuencial por fila y año). Un proceso interior recalcula
+$2(2+inc)$ filas por año; con $p=2$ los dos procesos están en el borde del mapa y recalculan la mitad.
+
+\begin{table}[H]
+  \centering
+  \caption{Diseño A contra diseño B (1 hebra por proceso). La predicción usa $w_{\text{fila}}$ y el $L$ medido.}
+  \label{tab:ab}
+  \TablaAB
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{ab.pdf}
+  \caption{Tiempo total de los diseños A y B con 2 y 4 procesos, con y sin inclusión estocástica.}
+  \label{fig:ab}
+\end{figure}
+
+Con inclusión y $p=4$, B es \ABdifMedida~s más lento que A (\ABporcentaje\,\%), y el modelo predice
+\ABdifPredicha~s. Como $L$ medido es del orden de 10~\textmu s y recalcular una fila cuesta del orden de
+milisegundos, \textbf{el diseño A es el mejor en esta máquina}. B sólo convendría si $L$ fuera comparable con
+el costo de recalcular el halo: por ejemplo, en un clúster con una red lenta y un problema con menos trabajo
+por celda. Con $p = 2$ las diferencias son del tamaño del ruido de medición.
+
+\subsection{Desbalance de carga}
+
+Con la condición inicial \emph{mancha} (un disco central de radio $R/6$ con densidades en $[0{,}2;\,0{,}8]$), sólo
+las filas del centro tienen trabajo: las celdas vacías se saltan la microescala. La tabla~\ref{tab:desbalance}
+y la figura~\ref{fig:desbalance} lo muestran.
+
+\begin{table}[H]
+  \centering
+  \caption{Desbalance de carga: BSP con 4 procesos (diseño A) con carga pareja y con la mancha, y OpenMP con 4
+    hebras sobre la mancha con \texttt{schedule(static)} y \texttt{schedule(dynamic)}.}
+  \label{tab:desbalance}
+  \small\TablaDesbalance
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{desbalance.pdf}
+  \caption{Izquierda: cómputo $w$ del proceso más y menos cargado y la mayor espera en \texttt{bsp\_sync}. Derecha:
+    OpenMP con 4 hebras sobre la mancha.}
+  \label{fig:desbalance}
+\end{figure}
+
+Con carga pareja los 4 procesos computan lo mismo, pero no a la misma velocidad: los núcleos no
+corren a la misma frecuencia, y el más rápido espera \DesUnifEspera~s en total en las barreras. Con la mancha, el proceso más cargado computa \DesManchaRazon{} veces lo del menos
+cargado, y éste pasa \DesManchaEspera~s esperando en \texttt{bsp\_sync}: el superpaso dura lo que el más lento
+($w = \max_p w_p$), tal como dice el modelo BSP. El reparto por bloques no puede corregir esto sin mover
+filas entre procesos (reparto dinámico o por peso), lo que dejamos como trabajo futuro.
+
+Dentro de un proceso sí hay una solución simple: con \texttt{schedule(dynamic)} las hebras toman filas a medida
+que terminan, y el tiempo con 4 hebras baja de \DesStatic~s a \DesDynamic~s (\DesMejora\,\% menos). El costo de \texttt{dynamic} es repartir
+fila por fila en tiempo de ejecución, que es despreciable frente a los milisegundos de microescala de cada fila.
+
+\subsection{Calibración con datos reales}
+\label{sec:calibracion}
+
+\paragraph{Método.} Calibramos $\gamma_1$ y $\varphi$ como en la §4.3.2 de~\cite{liu2025}. El paper cita el
+enfoque teórico de la medida de Breidt, Butler y Estep~\cite{breidt2011}, pero el código de los autores usa
+la función \texttt{invert\_to\_kde} del paquete BET~\cite{bet}, que resuelve el \emph{problema inverso
+estocástico consistente con los datos}~\cite{butler2018}: si $Q(\lambda)$ es una estadística del patrón
+simulado con parámetros $\lambda = (\gamma_1, \varphi)$,
+\begin{equation}
+  \pi_{\text{post}}(\lambda) = \pi_{\text{prior}}(\lambda)\,
+  \frac{\pi_{\text{obs}}\bigl(Q(\lambda)\bigr)}{\pi_{\text{pred}}\bigl(Q(\lambda)\bigr)} ,
+\end{equation}
+donde $\pi_{\text{pred}}$ es la densidad de $Q$ cuando $\lambda$ sigue el prior y $\pi_{\text{obs}}$ la de los datos.
+Implementamos lo mismo (\texttt{scripts/calibracion.py}): densidades por KDE gaussiano con la regla de Scott y,
+como diagnóstico, el promedio de la razón $r = \pi_{\text{obs}}/\pi_{\text{pred}}$ sobre el prior, que debe ser
+cercano a 1 si el modelo puede producir los datos. Prior uniforme en el dominio del código de los autores,
+$\gamma_1 \in [0{,}6;\,1]$ y $\varphi \in [1/6;\,5/6]$, con $\gamma_2 = 0{,}8$ y $\rho = 1/3$ fijos. Como
+$\varphi + \rho$ puede pasar de 1, en la calibración se interpreta $p_S > 1$ como supervivencia segura.
+
+\paragraph{Datos.} El servidor de ScienceBase no respondió desde nuestra máquina, así que usamos la grilla de
+$30\times30$ que procesaron los autores (figura~26 del paper, CC~BY~4.0), digitalizada desde el PDF
+(\texttt{scripts/datos\_fig26.py}): \CalObsAfectadas{} celdas afectadas. Siguiendo al paper, se agrega ruido
+$N(0;\,0{,}2^2)$ a las celdas afectadas y $N(0;\,0{,}6^2)$ a sus vecinas, y se calculan las tres
+estadísticas del paper (celdas afectadas, densidad media y complejidad del borde) sobre 10\,000 versiones con
+ruido; con el ruido, el número medio de celdas afectadas sube a \CalObsRuidoAfectadas.
+
+\paragraph{Condición inicial y años.} Ni el paper ni el código de los autores dicen desde qué estado parte la
+simulación. Usamos un foco de 7 celdas (densidad 0{,}5) en el centroide del patrón observado. Con 30 años el
+modelo no alcanzaba el tamaño observado ni con los parámetros más favorables (a lo más unas 120 celdas), porque
+nuestra vecindad local propaga más lento que las vecindades de interacción del paper. Con una corrida piloto
+elegimos $T = 70$ años, con el que las 260 celdas observadas (sin ruido) quedan cerca de la mediana del modelo.
+Esta elección usa los mismos datos con que se calibra, así que todo el posterior que sigue es
+\emph{condicional a $T = 70$}; la tabla~\ref{tab:sensibilidad} muestra cuánto cambia con otros $T$.
+
+\paragraph{Cómputo paralelo.} El programa \texttt{calibrar} corre las \CalSimulaciones{} simulaciones
+(\CalMuestras{} muestras $\times$ \CalReplicas{} réplicas) repartiendo pares (muestra, réplica) entre hebras con
+\texttt{schedule(dynamic)}; la réplica $r$ de la muestra $k$ usa una semilla propia y las sumas se hacen en
+orden, así que el resultado es idéntico con cualquier número de hebras (test). Con 4 hebras tardó
+\CalTiempoMin~minutos. El speedup es \CalSpdos{} con 2 hebras, \CalSpcuatro{} con 4 y \CalSpocho{} con 8, menor que en
+el simulador. Para ver si el límite está en el código o en la máquina, corrimos 4 procesos independientes de una
+hebra a la vez, sin nada compartido entre ellos: cada uno tarda \CalLentitud{} veces lo que tarda solo. Ese es un
+límite del hardware (frecuencia más baja con todos los núcleos activos, caché L3 compartida o límites de energía
+de WSL2; no medimos cuál pesa más), y deja un techo práctico de $\approx\CalTecho$ con 4 núcleos, del cual
+\texttt{calibrar} alcanza el \CalFraccionTecho\,\%.
+
+\begin{table}[H]
+  \centering
+  \caption{Posterior de $(\gamma_1, \varphi)$ con cada estadística, \textbf{condicional a $T = 70$ años}. $E[r]$ con
+    su error estándar Monte Carlo (bootstrap); $n_{\text{ef}}$: número efectivo de muestras con peso. Observado:
+    media de la estadística en las versiones con ruido. Entre corchetes, el intervalo del 5 al 95\,\%.}
+  \label{tab:calibracion}
+  \small\TablaCalibracion
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{calibracion.pdf}
+  \caption{Densidad posterior de $(\gamma_1, \varphi)$ con cada estadística, comparable con la figura~27 del paper.}
+  \label{fig:calibracion}
+\end{figure}
+
+\paragraph{Resultado.} El diagnóstico $E[r]$ es compatible con 1 dentro de su error Monte Carlo
+(tabla~\ref{tab:calibracion}), así que el modelo sí puede producir los datos observados. Hay que leerlo con
+cuidado: con unas \CalNefMin--\CalNefMax{} muestras efectivas, el posterior y la figura descansan en pocas
+simulaciones. Como en el paper, el posterior tiene forma de \emph{cresta} (figura~\ref{fig:calibracion}):
+\textbf{$\gamma_1$ no se puede determinar} con estos datos (el intervalo cubre casi todo el prior) y, dado
+$T = 70$, \textbf{$\varphi$ queda acotado}: \CalPhiAfectadas{} con las celdas afectadas, \CalPhiDensidad{} con la
+densidad y \CalPhiComplejidad{} con la complejidad. La concordancia con el paper es cualitativa: allí las dos
+primeras estadísticas dan rangos de $\varphi$ que difieren en cerca de un 10\,\%, y la complejidad da uno
+desplazado y \emph{más ancho}; aquí las dos primeras difieren algo más, y la complejidad también desplaza
+$\varphi$, pero con un intervalo \emph{más angosto}. El paper no informa valores numéricos para los datos
+reales, así que no podemos comparar cifras. Nuestros $\varphi$ son mayores que el $1/3$ de la Tabla~2: con la
+vecindad local hace falta más supervivencia para propagar lo mismo.
+
+\paragraph{Sensibilidad a la edad de la infestación.} La tabla~\ref{tab:sensibilidad} repite la calibración con
+corridas de $1000 \times 10$ para otros $T$ (la de $T = 70$ da los mismos $\varphi$ que la corrida principal, lo
+que sirve de control). Con las estadísticas de tamaño, $\varphi$ y la edad de la infestación se compensan: menos
+años exigen más supervivencia, y entre 50 y 80 años la mediana de $\varphi$ con las celdas afectadas va de
+\SensAfectadasMax{} a \SensAfectadasMin, mucho más que el ancho de su intervalo con $T$ fijo. La complejidad,
+que mide la forma y no el tamaño, varía bastante menos (de \SensComplejidadMax{} a \SensComplejidadMin). La
+conclusión cualitativa ($\gamma_1$ libre, $\varphi$ acotado) no depende de $T$, pero el valor de $\varphi$ sí,
+y sin conocer la edad de la infestación no se puede fijar mejor; tratar $T$ como un tercer parámetro es el
+paso siguiente.
+
+\begin{table}[H]
+  \centering
+  \caption{Mediana posterior de $\varphi$ según los años simulados $T$ (1000 muestras $\times$ 10 réplicas por cada $T$).}
+  \label{tab:sensibilidad}
+  \TablaSensibilidad
+\end{table}
