@@ -53,9 +53,12 @@ hacia los lados. Las filas hacen los dos trabajos, y por eso son las que varían
 > cells* es todo el anillo de celdas prestadas, por los cuatro lados. Acá la
 > palabra se angostó a las filas porque sólo las filas se prestan.
 
-Un **stencil** es **una sola fórmula que se aplica a todas las celdas por
-igual, y que sólo nombra posiciones relativas**: "la de arriba", "la de abajo a
-la izquierda". Nunca nombra una celda concreta del mapa.
+Un **stencil** es un cálculo en que el valor nuevo de cada celda sale de **la
+misma fórmula**, aplicada a la celda y a **un conjunto fijo de vecinas
+cercanas**, todas **del paso anterior**. Las vecinas se identifican por su
+posición relativa ("la de arriba", "la de abajo a la izquierda"), nunca por una
+celda concreta del mapa. En este proyecto, $\pi_{ij}(t+1)$ se calcula sólo con
+$\pi_{ij}(t)$ y sus 6 vecinas en el año $t$.
 
 La comparación más fiel es una fórmula de planilla. Se escribe en B2
 `=(B2 + A2 + C2 + B1 + B3) / 5` y se copia a las 2500 celdas de la hoja: en
