@@ -237,14 +237,14 @@ table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-s
 
 <!-- 10. Híbrida -->
 <section class="slide" data-anim="hibrida">
-  <h2>Paralelización híbrida: BSP entre procesadores, OpenMP dentro</h2>
+  <h2>Paralelización híbrida: BSP entre procesos, OpenMP dentro</h2>
   <div class="split">
     <div>
       <ul>
-        <li><b>BSP (memoria distribuida):</b> la grilla se reparte en franjas de filas, una por procesador. El programa avanza en <b>superpasos</b>: cómputo local, envío de mensajes y barrera.</li>
-        <li><b>Halos:</b> cada procesador guarda filas extra arriba y abajo. Al final de un superpaso hace <code>bsp_send</code> de sus filas borde a los vecinos; después de <code>bsp_sync()</code> las lee con <code>bsp_qsize</code>, <code>bsp_get_tag</code> y <code>bsp_move</code> (BSPonMPI).</li>
-        <li><b>OpenMP (memoria compartida):</b> dentro de cada procesador, el cómputo local se reparte entre hebras con <code>#pragma omp parallel for</code> sobre las filas.</li>
-        <li>Ejemplo: 2 procesadores BSP × 2 hebras = 4 núcleos. Corre todo en <b>una sola máquina</b> (4 núcleos físicos), así que p × hebras no puede pasarse de 4.</li>
+        <li><b>BSP (memoria distribuida):</b> la grilla se reparte en franjas de filas, una por proceso. El programa avanza en <b>superpasos</b>: cómputo local, envío de mensajes y barrera.</li>
+        <li><b>Halos:</b> cada proceso guarda filas extra arriba y abajo. Al final de un superpaso hace <code>bsp_send</code> de sus filas borde a los vecinos; después de <code>bsp_sync()</code> las lee con <code>bsp_qsize</code>, <code>bsp_get_tag</code> y <code>bsp_move</code> (BSPonMPI).</li>
+        <li><b>OpenMP (memoria compartida):</b> dentro de cada proceso, el cómputo local se reparte entre hebras con <code>#pragma omp parallel for</code> sobre las filas.</li>
+        <li>La figura es un esquema con 4 procesos de 2 hebras. Corre todo en <b>una sola máquina</b> (4 núcleos físicos), así que p × hebras no puede pasar de 4: medimos 4 × 1, 2 × 2 y 1 × 4.</li>
       </ul>
     </div>
     <div class="fig"><canvas id="cv-hibrida"></canvas><div class="cap" id="cap-hibrida">Fase: cómputo</div></div>
@@ -960,17 +960,17 @@ function paso(P, R, C, p, M) {
 
 /* ---------- 10. híbrida: procesadores BSP, hebras OpenMP y halos ---------- */
 const FASES = [
-  ['Superpaso 1: cómputo','microescala con hebras OpenMP en cada procesador','#ffc48a'],
-  ['Superpaso 1: bsp_send + bsp_sync','filas borde de P a los vecinos; barrera','#7ac8ff'],
-  ['Superpaso 2: cómputo','inclusión y emisión con hebras OpenMP','#ffc48a'],
-  ['Superpaso 2: bsp_send + bsp_sync','filas borde de S (lo que cada celda entrega) a los vecinos; barrera','#7ac8ff'],
+  ['Superpaso 1: cómputo','microescala; las 2 hebras de cada proceso trabajan a la vez','#ffc48a'],
+  ['Superpaso 1: bsp_send + bsp_sync','las filas del borde de P (en blanco) se copian al halo del vecino; barrera','#7ac8ff'],
+  ['Superpaso 2: cómputo','inclusión y emisión, con las hebras de cada proceso a la vez','#ffc48a'],
+  ['Superpaso 2: bsp_send + bsp_sync','las filas del borde de S (en blanco) se copian al halo del vecino; barrera','#7ac8ff'],
   ['Cierre del año','actualización con OpenMP + doble buffer','#c99bff']
 ];
 let fase = 0;
 setInterval(() => { if (!reduce) fase = (fase+1) % FASES.length; }, 1400);
 {
   const cv = document.getElementById('cv-hibrida'), cap = document.getElementById('cap-hibrida');
-  const st = setup(cv, () => draw()), NP=4, TH=4, R=24, C=34;
+  const st = setup(cv, () => draw()), NP=4, TH=2, R=32, C=34;
   const cols = ['#ff7a6b','#ffc48a','#9fd18b','#7ac8ff'];
   let f0 = -1, pulse = 0;
   function draw(){ const {ctx,W,H}=st; if(!W) return; ctx.clearRect(0,0,W,H);
@@ -979,7 +979,7 @@ setInterval(() => { if (!reduce) fase = (fase+1) % FASES.length; }, 1400);
       const borde = loc===0 || loc===R/NP-1;
       for (let j=0;j<C;j++){ const [x,y]=center(L,i,j);
         hexPath(ctx,x,y,L.s*0.92);
-        ctx.fillStyle = cols[rk]; ctx.globalAlpha = calc ? 0.25 + 0.5*((th+Math.floor(pulse))%TH===0 ? 1 : 0.35) : 0.3;
+        ctx.fillStyle = cols[rk]; ctx.globalAlpha = calc ? 0.34 + 0.18*(th%2) + 0.24*(0.5 + 0.5*Math.sin(pulse*3)) : 0.3;   // las hebras de un proceso trabajan a la vez
         if (comm && borde) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.55 + 0.4*Math.sin(pulse*3); }
                 ctx.fill(); ctx.globalAlpha=1; } }
     ctx.font='600 14px "Nunito Sans",sans-serif'; ctx.textBaseline='middle';
@@ -987,7 +987,10 @@ setInterval(() => { if (!reduce) fase = (fase+1) % FASES.length; }, 1400);
       ctx.fillStyle=cols[r]; ctx.fillRect(xr, y0-L.s*0.8, 5, y1-y0+L.s*1.6);
       ctx.fillText('P'+r, xr+12, (y0+y1)/2-9); ctx.fillStyle='#cdbcd9'; ctx.fillText(TH+' hebras', xr+12, (y0+y1)/2+10);
       if (comm && r<NP-1){ ctx.strokeStyle='#ffffff'; ctx.lineWidth=2; const xa=center(L,0,C-1)[0]+L.s*0.2, ya=y1+L.s*0.9;
-        ctx.beginPath(); ctx.moveTo(xa-6,ya-10); ctx.lineTo(xa-6,ya+10); ctx.moveTo(xa+6,ya+10); ctx.lineTo(xa+6,ya-10); ctx.stroke(); } }
+        ctx.beginPath();   // flechas: el borde de cada uno va al halo del otro
+        ctx.moveTo(xa-7,ya-12); ctx.lineTo(xa-7,ya+12); ctx.moveTo(xa-12,ya+6); ctx.lineTo(xa-7,ya+12); ctx.lineTo(xa-2,ya+6);
+        ctx.moveTo(xa+7,ya+12); ctx.lineTo(xa+7,ya-12); ctx.moveTo(xa+2,ya-6); ctx.lineTo(xa+7,ya-12); ctx.lineTo(xa+12,ya-6);
+        ctx.stroke(); } }
   }
   function tick(){ requestAnimationFrame(tick); if (!isOn(cv)) return;
     pulse += reduce ? 0 : 0.04;
