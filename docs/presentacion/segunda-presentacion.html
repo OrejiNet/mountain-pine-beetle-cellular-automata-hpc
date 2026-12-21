@@ -118,7 +118,7 @@ a{color:var(--peach)}
 .tl>div{display:flex;flex-direction:column;min-width:0}
 .sph{font:600 16px Poppins,sans-serif;color:var(--peach);border-bottom:2px solid var(--coral);padding-bottom:5px;margin-bottom:8px}
 .sph small{font:400 12.5px "Nunito Sans",sans-serif;color:var(--soft);margin-left:6px}
-.tl-in{display:flex;gap:10px;align-items:stretch;flex:1;min-height:clamp(150px,22vh,230px)}
+.tl-in{display:flex;gap:10px;align-items:stretch;flex:1;min-height:clamp(170px,31vh,320px)}
 .tb{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .tb h3{font-size:clamp(17px,1.3vw,21px)}
 .tb small{color:var(--soft);font-size:clamp(14px,1vw,16.5px);line-height:1.4}
@@ -127,6 +127,19 @@ a{color:var(--peach)}
 .sync b{color:#7ac8ff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:clamp(13px,.9vw,15px)}
 .pseudo{font-size:clamp(13px,1.05vw,19px);line-height:1.5;margin:.3em 0 0}
 .code-g{font-size:clamp(13px,1vw,18.5px);line-height:1.45;margin:0}
+.fit{display:flex;flex-direction:column;gap:clamp(14px,2vw,26px);flex:1 0 auto;min-height:0;transform-origin:top left}
+.tb,.sync{transition:border-color .3s,background .3s,box-shadow .3s}
+.tb.act{border-color:var(--coral);background:#3a2140;box-shadow:0 0 0 2px rgba(255,122,107,.35)}
+.sync.act{background:rgba(122,200,255,.32);box-shadow:0 0 0 2px rgba(122,200,255,.45)}
+table.tests{font-size:15px}
+table.tests th,table.tests td{padding:6px 10px}
+table.tests th{text-align:center}
+table.tests th:first-child{text-align:left}
+table.tests td.ok{color:#9fd18b;font:700 18px Poppins,sans-serif;text-align:center}
+table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-size:13.5px;padding-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;font-size:15px;color:var(--soft)}
+.chips span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;color:var(--ink)}
+.chips span.mal{border-color:var(--coral);color:var(--coral)}
 @media(max-width:900px){.tl,.tl-in{flex-direction:column}.sync{width:auto;border-left:0;border-right:0;border-top:4px solid #7ac8ff;border-bottom:4px solid #7ac8ff}}
 </style>
 </head>
@@ -186,28 +199,39 @@ a{color:var(--peach)}
 
 <section class="slide">
   <h2>Las reglas del autómata</h2>
-  <p class="lead" style="max-width:none">Cada celda guarda la densidad de escarabajos π ∈ [0, 1]. Cada año se aplican tres reglas, en orden, que actúan en dos escalas: la <b>microescala</b> ocurre dentro de cada celda y no mira a las vecinas; la <b>dispersión</b> mueve escarabajos entre celdas vecinas.</p>
-  <div class="cols" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-    <div class="grp">Microescala <small>dentro de cada celda · en el costo BSP, w<sub>micro</sub></small></div>
-    <div class="grp" style="grid-column:span 2">Dispersión <small>entre celdas vecinas · en el costo BSP, w<sub>disp</sub></small></div>
-    <div class="card"><h3>Regla 1 · crecer</h3>Dentro de cada celda nacen y mueren escarabajos al azar: <b>M = 20 réplicas de N = 100 pasos</b>, y se promedian. No mira a las vecinas. Son 2.000 sorteos por celda y año: es lo más caro del cómputo.</div>
-    <div class="card"><h3>Regla 2 · participar y emitir</h3>Cada celda participa con <b>p<sub>I</sub> = w/(1+w) · d<sub>máx</sub></b> (al azar), con w las celdas con escarabajos en su vecindad y d<sub>máx</sub> su mayor diferencia de densidad con una vecina. Si participa y está sobre el promedio <span style="text-decoration:overline">π</span> de las que participan en su vecindad, emite <b>e = γ₁(π − <span style="text-decoration:overline">π</span>)</b>.</div>
-    <div class="card"><h3>Regla 3 · llegar y sobrevivir</h3>Cada emisora entrega <b>γ₂·e/m</b> a las m que participan en su vecindad. La que emitió queda en π − e + llegada. La que no emitió sobrevive con <b>p<sub>S</sub> = φ + ρ(4/π)·arctan(π + llegada)</b>; si no, queda en 0.</div>
+  <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+    <div style="display:flex;flex-direction:column;gap:10px;min-width:0;font-size:15px">
+      <p class="lead" style="margin:0">Cada año se aplican tres reglas, en orden, en dos escalas:</p>
+      <div class="grp">Microescala <small>dentro de cada celda, sin mirar a las vecinas · en el costo BSP, w<sub>micro</sub></small></div>
+      <div class="card"><h3>Regla 1 · crecer</h3>Dentro de cada celda nacen y mueren escarabajos al azar: <b>M = 20 réplicas de N = 100 pasos</b>, y se promedian. No mira a las vecinas. Son 2.000 sorteos por celda y año: es lo más caro del cómputo.</div>
+      <div class="grp">Dispersión <small>entre celdas vecinas · en el costo BSP, w<sub>disp</sub></small></div>
+      <div class="card"><h3>Regla 2 · participar y emitir</h3>Cada celda participa con <b>p<sub>I</sub> = w/(1+w) · d<sub>máx</sub></b> (al azar), con w las celdas con escarabajos en su vecindad y d<sub>máx</sub> su mayor diferencia de densidad con una vecina. Si participa y está sobre el promedio <span style="text-decoration:overline">π</span> de las que participan en su vecindad, emite <b>e = γ₁(π − <span style="text-decoration:overline">π</span>)</b>.</div>
+      <div class="card"><h3>Regla 3 · llegar y sobrevivir</h3>Cada emisora entrega <b>γ₂·e/m</b> a las m que participan en su vecindad. La que emitió queda en π − e + llegada. La que no emitió sobrevive con <b>p<sub>S</sub> = φ + ρ(4/π)·arctan(π + llegada)</b>; si no, queda en 0.</div>
+      <p style="font-size:14px;color:var(--soft);margin:0">Modelo original: Liu &amp; Estep (2025), con sus parámetros. Nuestro único cambio: el promedio de la regla 2 usa la celda y sus 6 vecinas, en vez de toda la mancha de celdas infestadas cercanas (que puede cruzar el mapa), para poder paralelizar con halos.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+      <div class="fig" style="flex:1;min-height:300px"><canvas id="cv-demo"></canvas><div class="cap">Simulación en vivo con estas reglas, desde un foco; el color es la densidad. En el navegador corre con 4 réplicas en vez de 20, para que sea rápida.</div></div>
+      <div class="ctrl"><button id="demo-play" class="on">Pausar</button><button id="demo-reset">Reiniciar</button><div class="stats"><span><strong id="demo-anio">0</strong>años</span><span><strong id="demo-inf">3</strong>celdas infestadas</span></div></div>
+    </div>
   </div>
-  <p style="font-size:15px;color:var(--soft);margin-top:1em">Modelo original: Liu &amp; Estep (2025), con sus parámetros. Nuestro único cambio: el promedio de la regla 2 usa la celda y sus 6 vecinas, en vez de toda la mancha de celdas infestadas cercanas (que puede cruzar el mapa), para poder paralelizar con halos.</p>
 </section>
 
 <!-- Stencil -->
 <section class="slide">
   <h2>Por qué se puede paralelizar: es un stencil</h2>
-  <div class="eq" style="align-self:flex-start">π<sub>ij</sub>(t+1) = f( π<sub>ij</sub>(t), V<sub>ij</sub>(t) )</div>
-  <p style="color:var(--soft);margin:0"><b>π<sub>ij</sub>(t)</b> es la densidad de la celda · <b>V<sub>ij</sub>(t)</b> son sus 6 vecinas en ese mismo año · <b>π(t)</b> sin índices es el mapa entero.</p>
-  <p class="lead">Cada celda sólo necesita a sus 6 vecinas del año anterior, así que todas se pueden actualizar a la vez si se respetan cuatro cosas:</p>
-  <div class="cols">
-    <div class="card"><h3>Doble buffer</h3>Se guardan dos copias del mapa: se lee de π(t) y se escribe en π(t+1), y al final del año se intercambian. Si no, una celda lee a una vecina ya actualizada y hay una condición de carrera.</div>
-    <div class="card"><h3>Gather, no scatter</h3>Cada celda suma lo que le llega en vez de "empujar" a sus vecinas. Así cada hilo escribe sólo en sus celdas y no hacen falta candados.</div>
-    <div class="card"><h3>Azar reproducible</h3>Un generador de números aleatorios (RNG) por contador: hash(semilla, año, celda, flujo). El resultado no depende de cuántas hebras o procesadores hay, y se puede verificar contra la versión secuencial.</div>
-    <div class="card"><h3>Relleno (halo)</h3>Cada bloque tiene filas y columnas extra: en el borde del mapa son la frontera absorbente y entre procesadores son el halo (1 a 3 filas según el diseño).</div>
+  <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)">
+    <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+      <div class="eq" style="align-self:flex-start">π<sub>ij</sub>(t+1) = f( π<sub>ij</sub>(t), V<sub>ij</sub>(t) )</div>
+      <p style="color:var(--soft);margin:0"><b>π<sub>ij</sub>(t)</b> es la densidad de la celda · <b>V<sub>ij</sub>(t)</b> son sus 6 vecinas en ese mismo año · <b>π(t)</b> sin índices es el mapa entero.</p>
+      <p class="lead" style="margin:0">Un <b>stencil</b> es una sola fórmula aplicada a todas las celdas, que sólo nombra vecinas por su posición relativa: como una fórmula de planilla copiada a toda la hoja. Todas las celdas se pueden actualizar a la vez si se respetan cuatro cosas:</p>
+      <div class="cols" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:15px">
+        <div class="card"><h3>Doble buffer</h3>Se guardan dos copias del mapa: se lee de π(t) y se escribe en π(t+1), y al final del año se intercambian. Si no, una celda lee a una vecina ya actualizada y hay una condición de carrera.</div>
+        <div class="card"><h3>Gather, no scatter</h3>Cada celda suma lo que le llega en vez de "empujar" a sus vecinas. Así cada hilo escribe sólo en sus celdas y no hacen falta candados.</div>
+        <div class="card"><h3>Azar reproducible</h3>Un generador de números aleatorios (RNG) por contador: hash(semilla, año, celda, flujo). El resultado no depende de cuántas hebras o procesadores hay, y se puede verificar contra la versión secuencial.</div>
+        <div class="card"><h3>Relleno (halo)</h3>Cada bloque tiene filas y columnas extra: en el borde del mapa son la frontera absorbente y entre procesadores son el halo (1 a 3 filas según el diseño).</div>
+      </div>
+    </div>
+    <div class="fig" style="min-height:340px"><canvas id="cv-stencil"></canvas><div class="cap" id="cap-stencil">4 hebras, cada una con sus 2 filas: leen vecinas de cualquier fila del año t, pero escriben sólo sus propias celdas del año t + 1.</div></div>
   </div>
 </section>
 
@@ -231,7 +255,7 @@ a{color:var(--peach)}
 <section class="slide">
   <h2>Flujo de un año: qué corre en paralelo y dónde se sincroniza</h2>
   <p class="lead" style="max-width:none;margin:0">Diseño A, en cada proceso BSP. Las cajas son cómputo local repartido entre hebras; las barras azules son las dos barreras del año.</p>
-  <div class="tl">
+  <div class="tl" id="flujo">
     <div style="flex:1.35">
       <div class="sph">Superpaso 1</div>
       <div class="tl-in">
@@ -324,6 +348,17 @@ a{color:var(--peach)}
     <div class="card"><h3>Idénticos bit a bit</h3>El RNG por contador da el mismo número a la misma celda y año en cualquier proceso o hebra. Los tests comparan con <code>memcmp</code> secuencial, OpenMP (1, 4 y 8 hebras), BSP A y B (p = 1, 2, 3) e híbrido 2×2.</div>
     <div class="card"><h3>Los tests sirven</h3>Si se manda una fila de halo menos, el test BSP falla. Durante el desarrollo encontró un error real en el diseño B (una fila del halo sin calcular).</div>
   </div>
+  <table class="tests">
+    <caption>Cada ✓ es una comparación con <code>memcmp</code> contra la versión secuencial: la grilla final y las series de todos los años (<code>make test-bsp</code>).</caption>
+    <thead><tr><th>Verificado contra el secuencial</th><th>p = 1</th><th>p = 2</th><th>p = 3</th><th>2 procesos × 2 hebras</th></tr></thead>
+    <tbody>
+      <tr><td>BSP diseño A (carga pareja y foco central)</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+      <tr><td>BSP diseño A, sin inclusión</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+      <tr><td>BSP diseño B (carga pareja y foco central)</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+      <tr><td>BSP diseño B, sin inclusión</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+    </tbody>
+  </table>
+  <p class="chips">OpenMP, con make test: <span>1 hebra ✓</span><span>4 hebras, static ✓</span><span>4 hebras, dynamic ✓</span><span>8 hebras sobre 3 filas ✓</span><span class="mal">halo con una fila menos: el test falla ✗</span></p>
   <p style="margin:0;color:var(--soft)">Problema base de las mediciones: grilla 256 × 256, 10 años, bosque ocupado entero. Mediana de 5 corridas tras una de calentamiento. Máquina: Intel i7-11370H, 4 núcleos físicos (8 hebras), WSL2.</p>
   <p style="margin:0;font-size:15px;color:var(--soft)"><b>Desviación conocida:</b> la microescala salta las celdas con X(0) = round(π·C) = 0 en vez de dejarlas en 0, así que una celda con 0 &lt; π &lt; 1/(2C) no vuelve a 0 y sigue contando como infestada. No ocurre en las corridas de rendimiento; en la calibración son hasta 4 celdas, menos del 1 % de las afectadas.</p>
 </section>
@@ -391,9 +426,11 @@ double uniforme(uint64_t semilla, int anio,
   <div class="cols">
     <div class="card"><h3>w: cómputo</h3>Lo que tarda el procesador <b>más cargado</b>: w = máx<sub>p</sub> w<sub>p</sub>. En la microescala, w<sub>p</sub> ∝ (celdas infestadas del procesador) × M × N. Si la plaga se concentra en un procesador, w lo fija él.</div>
     <div class="card"><h3>h: comunicación</h3>Cada procesador envía y recibe filas de n columnas a cada vecino: <b>h ∝ n</b> por superpaso. No crece con el número de procesadores p. (Usamos n para las columnas: C ya es la capacidad de carga).</div>
-    <div class="card"><h3>L: sincronización</h3>Costo fijo de cada <code>bsp_sync()</code>. Con dos superpasos por año, se paga <b>2L</b> al año.</div>
+    <div class="card"><h3>L: sincronización</h3>Costo fijo de cada <code>bsp_sync()</code>. Con dos superpasos por año, se paga <b>2L</b> al año. Con más procesos w baja, pero h·G y L no: la comunicación pesa cada vez más.</div>
   </div>
-  <div class="cols">
+  <div class="split" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)">
+    <div class="fig" style="min-height:250px"><canvas id="cv-superpaso"></canvas><div class="cap">Un superpaso con 4 procesos: el más lento fija w y los demás esperan (en gris) hasta la barrera.</div></div>
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
     <div class="card">
       <h3>Diseño A: halo de 1 + inc filas</h3>
       <div class="eq">T<sub>año</sub> = w<sub>micro</sub> + w<sub>disp</sub> + (4 + 2inc)·n·G + 2L</div>
@@ -404,8 +441,8 @@ double uniforme(uint64_t semilla, int anio,
       <div class="eq">T<sub>año</sub> = w′ + (4 + 2inc)·n·G + L</div>
       Un solo superpaso por año: recibe el halo antes de la microescala y recalcula esas filas (w′ &gt; w<sub>micro</sub> + w<sub>disp</sub>), pero se ahorra una barrera. Posible sólo gracias al RNG por contador.
     </div>
+    </div>
   </div>
-  <p style="margin:0;color:var(--soft)">Con p más grande, w baja como (filas × columnas)/p pero h·G y L se mantienen, así que la comunicación pesa cada vez más. G y L se miden en la propia máquina con un programa de prueba, y con eso se decide entre A y B. Como los procesadores conviven en un mismo computador, los mensajes no salen a una red y G y L quedan más chicos de lo que serían en un clúster.</p>
 </section>
 
 <section class="slide">
@@ -766,6 +803,159 @@ function paso(P, R, C, p, M) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#cdbcd9'; ctx.font = '13px "Nunito Sans",sans-serif';
     ctx.fillText('columnas de relleno: 1 a cada lado, siempre en 0', ox + cols*cs/2, oy + filas*cs + 19);
   });
+}
+
+/* ---------- 4. el autómata funcionando ---------- */
+{
+  const cv = document.getElementById('cv-demo');
+  const R = 20, C = 30, p = {...P0};
+  const ini = () => { const G = new Float64Array(R*C); G[10*C+14] = 1; G[10*C+15] = 0.8; G[9*C+15] = 0.6; return G; };
+  let G = ini(), anio = 0, corre = true, last = 0;
+  const btn = document.getElementById('demo-play'), elA = document.getElementById('demo-anio'), elI = document.getElementById('demo-inf');
+  const st = setup(cv, () => draw());
+  function draw(){ const {ctx,W,H} = st; if (!W) return; ctx.clearRect(0,0,W,H);
+    const L = layout(R, C, W, H - 44, 10);
+    for (let i=0;i<R;i++) for (let j=0;j<C;j++){ const [x,y] = center(L,i,j), v = G[i*C+j];
+      hexPath(ctx, x, y, L.s*0.94);
+      if (v > 0){ ctx.fillStyle = heat(v); ctx.globalAlpha = 0.35 + 0.65*v; ctx.fill(); ctx.globalAlpha = 1; }
+      else { ctx.strokeStyle = 'rgba(205,188,217,.16)'; ctx.lineWidth = 1; ctx.stroke(); } }
+  }
+  const infestadas = () => { let n = 0; for (const v of G) if (v > 0) n++; return n; };
+  const stats = () => { elA.textContent = anio; elI.textContent = infestadas(); };
+  function tick(ts){ requestAnimationFrame(tick);
+    if (!corre || reduce || !isOn(cv) || ts - last < 650) return; last = ts;
+    G = paso(G, R, C, p, 4); anio++;
+    const n = infestadas();
+    if (n === 0 || anio > 60 || n > R*C*0.7) { G = ini(); anio = 0; }
+    stats(); draw(); }
+  btn.onclick = () => { corre = !corre; btn.textContent = corre ? 'Pausar' : 'Reanudar'; btn.classList.toggle('on', corre); };
+  document.getElementById('demo-reset').onclick = () => { G = ini(); anio = 0; stats(); draw(); };
+  stats(); requestAnimationFrame(tick);
+}
+
+/* ---------- 5. stencil: se lee del año t y se escribe en el t+1, cuatro hebras a la vez ---------- */
+{
+  const cv = document.getElementById('cv-stencil'), cap = document.getElementById('cap-stencil'), TXT = cap.textContent;
+  const R = 8, C = 7, TH = 4, FPH = R/TH, N = FPH*C;
+  const cols = ['#ff7a6b','#ffc48a','#9fd18b','#7ac8ff'];
+  seed = 19;
+  let A = Float64Array.from({length:R*C}, () => Math.max(0, rnd()*1.2 - 0.25));
+  const siguiente = X => X.map((v,k) => { const i = Math.floor(k/C), j = k%C, ns = neigh(i,j,R,C);
+    const m = ns.reduce((s,[a,b]) => s + X[a*C+b], v)/(ns.length+1);
+    return Math.min(1, Math.max(0, 0.55*v + 0.45*m + (rnd()-0.5)*0.08)); });
+  let B = siguiente(A), pos = 0, pausa = 0, last = 0;
+  const st = setup(cv, () => draw());
+  function draw(){ const {ctx,W,H} = st; if (!W) return; ctx.clearRect(0,0,W,H);
+    const top = 32, bot = 50, gap = 30, w2 = (W - gap)/2;
+    const L = layout(R, C, w2, H - top - bot, 6), dx = w2 + gap;
+    ctx.font = '600 14px "Nunito Sans",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#cdbcd9';
+    ctx.fillText('año t: P (sólo se lee)', w2/2, 19); ctx.fillText('año t + 1: Pn (se escribe)', dx + w2/2, 19);
+    const ym = top + (H - top - bot)/2, xa = w2 + 6, xb = dx - 6;
+    ctx.strokeStyle = '#cdbcd9'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(xa, ym); ctx.lineTo(xb, ym); ctx.moveTo(xb-7, ym-6); ctx.lineTo(xb, ym); ctx.lineTo(xb-7, ym+6); ctx.stroke();
+    for (let i=0;i<R;i++) for (let j=0;j<C;j++){
+      const k = i*C+j, hh = Math.floor(i/FPH), hecho = pausa > 0 || (i - hh*FPH)*C + j < pos;
+      let [x,y] = center(L,i,j);
+      hexPath(ctx, x, y + top, L.s*0.92);
+      ctx.fillStyle = heat(A[k]); ctx.globalAlpha = A[k] > 0 ? 0.18 + 0.4*A[k] : 0.06; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(205,188,217,.18)'; ctx.lineWidth = 1; ctx.stroke();
+      hexPath(ctx, x + dx, y + top, L.s*0.92);
+      if (hecho){ ctx.fillStyle = heat(B[k]); ctx.globalAlpha = B[k] > 0 ? 0.25 + 0.6*B[k] : 0.08; ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.strokeStyle = 'rgba(205,188,217,.18)'; ctx.stroke();
+    }
+    if (pausa > 0) return;
+    for (let q=0;q<TH;q++){
+      const i = q*FPH + Math.floor(pos/C), j = pos%C;
+      ctx.lineWidth = 2; ctx.strokeStyle = cols[q];
+      for (const [a2,b2] of neigh(i,j,R,C)){ const [x,y] = center(L,a2,b2); hexPath(ctx, x, y + top, L.s*0.92); ctx.stroke(); }
+      const [x,y] = center(L,i,j);
+      hexPath(ctx, x, y + top, L.s*0.92); ctx.fillStyle = cols[q]; ctx.globalAlpha = .55; ctx.fill(); ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.stroke();
+      hexPath(ctx, x + dx, y + top, L.s*0.92); ctx.stroke();
+    }
+  }
+  function tick(ts){ requestAnimationFrame(tick);
+    if (reduce || !isOn(cv) || ts - last < 260) return; last = ts;
+    if (pausa > 0){ if (--pausa === 0){ A = B; B = siguiente(A); pos = 0; cap.textContent = TXT; } draw(); return; }
+    if (++pos >= N){ pos = N - 1; pausa = 7; cap.textContent = 'Fin del año: se intercambian P y Pn (doble buffer) y empieza el siguiente.'; }
+    draw(); }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- 7. flujo: se ilumina la etapa en curso ---------- */
+{
+  const tl = document.getElementById('flujo'), etapas = [...tl.querySelectorAll('.tb, .sync')];
+  let k = -1, last = 0;
+  function tick(ts){ requestAnimationFrame(tick);
+    if (reduce || !isOn(tl) || ts - last < 1100) return; last = ts;
+    if (k >= 0) etapas[k].classList.remove('act');
+    k = (k + 1) % etapas.length; etapas[k].classList.add('act'); }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- 11. un superpaso BSP: w + h·G + L ---------- */
+{
+  const cv = document.getElementById('cv-superpaso');
+  const WP = [0.62, 1.0, 0.47, 0.81], HG = 0.2, LL = 0.12, FIN = 1 + HG + LL;
+  const cols = ['#ff7a6b','#ffc48a','#9fd18b','#7ac8ff'];
+  let t0 = 0;
+  const st = setup(cv, () => draw(1));
+  function rayado(ctx, x, y, w, hh){ if (w <= 0) return; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, hh); ctx.clip();
+    ctx.fillStyle = 'rgba(58,45,92,.6)'; ctx.fillRect(x, y, w, hh);
+    ctx.strokeStyle = 'rgba(205,188,217,.3)'; ctx.lineWidth = 1;
+    for (let k=-hh; k<w; k+=7){ ctx.beginPath(); ctx.moveTo(x+k, y+hh); ctx.lineTo(x+k+hh, y); ctx.stroke(); }
+    ctx.restore(); }
+  function draw(f){ const {ctx,W,H} = st; if (!W) return; ctx.clearRect(0,0,W,H);
+    const x0 = 46, x1 = W - 22, top = 44, bot = 54, fh = (H - top - bot)/4, bh = fh*0.56;
+    const X = t => x0 + (x1 - x0)*t/FIN, ahora = f*FIN;
+    ctx.font = '600 13px "Nunito Sans",sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    for (let q=0;q<4;q++){
+      const y = top + q*fh + (fh - bh)/2;
+      ctx.fillStyle = cols[q]; ctx.fillText('P' + q, 14, y + bh/2);
+      const fc = Math.min(WP[q], ahora);
+      if (fc > 0){ ctx.fillStyle = 'rgba(255,196,138,.85)'; ctx.fillRect(X(0), y, X(fc) - X(0), bh); }
+      if (ahora > WP[q]) rayado(ctx, X(WP[q]), y, X(Math.min(1, ahora)) - X(WP[q]), bh);
+      if (ahora > 1){ ctx.fillStyle = 'rgba(122,200,255,.85)'; ctx.fillRect(X(1), y, X(Math.min(1 + HG, ahora)) - X(1), bh); }
+    }
+    if (ahora > 1 + HG){ const xb = X(1 + HG), xe = X(Math.min(FIN, ahora));
+      ctx.fillStyle = 'rgba(255,122,107,.22)'; ctx.fillRect(xb, top - 6, xe - xb, H - top - bot + 12);
+      ctx.strokeStyle = '#ff7a6b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xb, top - 6); ctx.lineTo(xb, H - bot + 6); ctx.stroke(); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = '600 14px "Nunito Sans",sans-serif';
+    if (ahora >= 1){ ctx.strokeStyle = '#ffc48a'; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(X(0), 26); ctx.lineTo(X(0), 32); ctx.lineTo(X(1), 32); ctx.lineTo(X(1), 26); ctx.stroke();
+      ctx.fillStyle = '#ffc48a'; ctx.fillText('w: lo que tarda el más lento', (X(0) + X(1))/2, 21); }
+    if (ahora >= 1 + HG){ ctx.fillStyle = '#7ac8ff'; ctx.fillText('h·G', (X(1) + X(1 + HG))/2, 21); }
+    if (ahora >= FIN - 0.001){ ctx.fillStyle = '#ff7a6b'; ctx.fillText('L', (X(1 + HG) + X(FIN))/2, 21); }
+  }
+  function tick(ts){ requestAnimationFrame(tick);
+    if (reduce || !isOn(cv)) return;
+    if (!t0) t0 = ts;
+    draw(Math.min(1, ((ts - t0) % 6500)/4200)); }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- ajuste a la pantalla: si una diapositiva no cabe, se escala entera ---------- */
+{
+  const encajar = () => {
+    for (const sl of slides) {
+      if (sl.classList.contains('cover')) continue;
+      let fit = sl.querySelector(':scope > .fit');
+      if (!fit) { fit = document.createElement('div'); fit.className = 'fit';
+        while (sl.firstChild) fit.appendChild(sl.firstChild); sl.appendChild(fit); }
+      fit.style.transform = ''; fit.style.width = ''; fit.style.height = ''; sl.style.overflow = '';
+      const cs = getComputedStyle(sl), avail = sl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      if (fit.scrollHeight <= avail + 1) continue;
+      let k = avail / fit.scrollHeight;
+      for (let n = 0; n < 6; n++) {
+        fit.style.width = (100/k) + '%'; fit.style.height = (avail/k) + 'px'; fit.style.transform = 'scale(' + k + ')';
+        if (fit.scrollHeight <= avail/k + 1) break;
+        k *= (avail/k) / fit.scrollHeight;
+      }
+      sl.style.overflow = 'hidden';
+    }
+  };
+  let espera; addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(encajar, 150); });
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(encajar);
+  encajar();
 }
 
 /* ---------- 10. híbrida: procesadores BSP, hebras OpenMP y halos ---------- */
