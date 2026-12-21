@@ -208,12 +208,15 @@ sobra alrededor. Ese marco sirve para dos cosas a la vez:
 - Entre procesadores son la copia de las filas del vecino: el **halo**.
 
 Una **condición de frontera** es la regla que dice qué pasa en el borde del
-dominio simulado. Las tres clásicas son la *absorbente* (lo que sale se pierde,
-la de este proyecto), la *reflectante* (lo que llega al borde se devuelve hacia
-adentro) y la *periódica* (el mapa se cierra sobre sí mismo, y lo que sale por
-un lado entra por el opuesto). La absorbente es la natural acá: el mapa es un
-recorte de un bosque más grande, y los escarabajos que salen de él no vuelven a
-contarse.
+dominio simulado; en el interior mandan las reglas del autómata. En la
+literatura hay tres clásicas: la *absorbente* (lo que sale se pierde), la
+*reflectante* (lo que llega al borde se devuelve hacia adentro) y la
+*periódica* (el mapa se cierra sobre sí mismo, y lo que sale por un lado entra
+por el opuesto). **Este proyecto usa sólo la absorbente**; las otras dos se
+mencionan para contrastar. Es la única que tiene sentido acá: el mapa es un
+recorte de un bosque más grande, y un escarabajo que sale de él no vuelve a
+entrar. Con frontera periódica, uno que saliera por el borde este reaparecería
+por el oeste, como si el bosque fuera un toro.
 
 La regla no distingue un caso del otro, y por eso no hay ni un `if` de borde en
 `reglas.c`.
