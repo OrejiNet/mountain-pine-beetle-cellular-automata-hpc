@@ -460,7 +460,7 @@ double uniforme(uint64_t semilla, int anio,
     <div>
       <div class="stats"><span><strong>6,58 s</strong>secuencial</span><span><strong>3,55×</strong>OpenMP, 4 hebras</span><span><strong>3,65×</strong>BSP, 4 procesos</span></div>
       <ul>
-        <li>Procesos o hebras da lo mismo: las tres combinaciones híbridas de 4 núcleos (4×1, 2×2, 1×4) dan 3,58, 3,73 y 3,57.</li>
+        <li><b>Procesos o hebras rinden igual:</b> las tres combinaciones híbridas de 4 núcleos (4×1, 2×2, 1×4) dan 3,58, 3,73 y 3,57, diferencias menores que la variación entre corridas (±10 %).</li>
         <li>El trabajo es local (2000 pasos estocásticos por celda y año) y la comunicación casi no pesa.</li>
         <li>La eficiencia baja algo con 4 núcleos, probablemente porque con todos activos el procesador baja su frecuencia (turbo).</li>
         <li>Con 8 hebras (hyperthreading) llega a 5,39×, pero siguen siendo 4 núcleos.</li>
