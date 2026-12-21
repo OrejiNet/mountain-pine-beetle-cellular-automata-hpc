@@ -99,19 +99,22 @@
 
 Implementamos en C el autómata celular estocástico multiescala de Liu y Estep~\cite{liu2025},
 que simula la expansión del escarabajo del pino de montaña (\emph{Dendroctonus ponderosae}) sobre
-una grilla hexagonal, y lo paralelizamos de forma híbrida: superpasos BSP entre procesos con
-BSPonMPI~\cite{bsponmpi} (memoria distribuida) y hebras OpenMP dentro de cada proceso (memoria
-compartida). Gracias a un generador de números aleatorios por contador y a sumas en orden fijo,
-las versiones secuencial, OpenMP y BSP producen resultados \emph{idénticos bit a bit} para
-cualquier número de hebras y procesos, lo que verificamos con tests automáticos. Comparamos dos
-diseños BSP: A (halo angosto, dos superpasos por año) y B (halo ancho, un superpaso por año con
-cómputo redundante). En la máquina de prueba (4 núcleos físicos) alcanzamos un speedup de
-\SpOMPcuatro{} con 4 hebras OpenMP y de \SpBSPcuatro{} con 4 procesos BSP; medimos
-$G = \GsendCuatroNs$~ns por \emph{double} y $L = \LsendCuatroUs$~\textmu s con $p=4$. Por último,
-calibramos dos parámetros de dispersión contra el patrón real de la figura~26 del paper con el mismo problema
-inverso estocástico que sus autores, corriendo \CalSimulaciones{} simulaciones en paralelo: como en el paper,
-$\gamma_1$ no queda determinado por los datos y $\varphi$ sí, aunque su valor depende de la edad supuesta de la
-infestación.
+una grilla hexagonal, y lo paralelizamos de forma híbrida: con BSP entre procesos, que tienen memoria
+propia y avanzan en superpasos de cálculo, envío de datos y espera mutua (biblioteca
+BSPonMPI~\cite{bsponmpi}), y con hebras OpenMP dentro de cada proceso, que comparten su memoria. Como
+cada número aleatorio depende sólo de la celda y el año, y no de quién la calcula, y las sumas se hacen
+en orden fijo, las versiones secuencial, OpenMP y BSP producen resultados \emph{idénticos bit a bit}
+para cualquier número de hebras y procesos, lo que verificamos con tests automáticos. Comparamos dos
+diseños BSP: A, que copia del proceso vecino una franja angosta de filas y sincroniza dos veces por año,
+y B, que copia una franja más ancha, sincroniza una sola vez y a cambio recalcula filas que no le
+corresponden. En la máquina de prueba (4 núcleos físicos) el programa corre \SpOMPcuatro{} veces más
+rápido que la versión secuencial con 4 hebras OpenMP y \SpBSPcuatro{} veces con 4 procesos BSP;
+medimos el costo de enviar cada número, $G = \GsendCuatroNs$~ns, y el de cada sincronización,
+$L = \LsendCuatroUs$~\textmu s, con 4 procesos. Por último, calibramos dos parámetros de dispersión
+---$\gamma_1$, la fracción que emigra, y $\varphi$, la supervivencia al colonizar--- contra el patrón real
+de la figura~26 del paper, con el mismo método estadístico que sus autores y \CalSimulaciones{}
+simulaciones en paralelo: como en el paper, $\gamma_1$ no queda determinado por los datos y $\varphi$
+sí, aunque su valor depende de la edad supuesta de la infestación.
 
 % ------------------------------------------------------------------ introducción
 \section{Introducción}
@@ -119,21 +122,46 @@ infestación.
 El escarabajo del pino de montaña es un insecto nativo de los bosques de pino del oeste de
 Norteamérica que, en brotes epidémicos, ataca en masa a los árboles y provoca su muerte en
 grandes extensiones. Liu y Estep~\cite{liu2025} proponen modelar su dispersión con un
-\emph{autómata celular estocástico multiescala}: cada celda de una grilla hexagonal guarda la
-densidad de escarabajos $\pi \in [0,1]$; dentro de cada celda la población evoluciona con un
-proceso de nacimiento y muerte (microescala) y entre celdas vecinas se dispersa según reglas
-probabilísticas (macroescala).
+\emph{autómata celular estocástico multiescala}. Un \emph{autómata celular} es una grilla de celdas en
+que cada una guarda un estado y, en pasos de tiempo discretos, todas lo actualizan con las mismas reglas a
+partir de su propio estado y el de sus vecinas; es \emph{estocástico} porque esas reglas incluyen sorteos
+al azar, y \emph{multiescala} porque combina dos escalas. Aquí cada celda de una grilla hexagonal es un
+trozo de bosque y guarda la densidad de escarabajos $\pi \in [0,1]$. Dentro de cada celda la población
+evoluciona con un \emph{proceso de nacimiento y muerte} ---una población entera que en cada pequeño paso
+puede ganar un individuo, perder uno o quedar igual, con probabilidades que dependen de su tamaño---: es la
+\emph{microescala}. Entre celdas vecinas se dispersa según reglas probabilísticas: es la
+\emph{macroescala}.
 
 El costo está dominado por la microescala: con los parámetros del paper, cada celda simula
 $M \times N = 20 \times 100 = 2000$ pasos estocásticos por año. Como cada celda sólo depende de sus
-vecinas, el problema es un \emph{stencil} y se presta a la paralelización. Los objetivos de este
-laboratorio son:
+vecinas, el problema es un \emph{stencil}: un cálculo en que todas las celdas se actualizan con la misma
+fórmula, y esa fórmula sólo lee un conjunto fijo de vecinas identificadas por su posición relativa (la de
+arriba, la de abajo a la izquierda\ldots), nunca celdas lejanas. Por eso se presta a la paralelización:
+todas las celdas pueden calcularse al mismo tiempo, y si el mapa se reparte en trozos, cada trozo sólo
+necesita los datos del borde de los trozos vecinos.
+
+Usamos dos modelos de programación paralela. \emph{OpenMP} reparte las iteraciones de un bucle entre
+varias \emph{hebras} (\emph{threads}): flujos de ejecución de un mismo proceso que comparten su memoria.
+\emph{BSP} (\emph{Bulk Synchronous Parallel}~\cite{valiant1990}) organiza en cambio el programa en varios
+\emph{procesos}, cada uno con su propia memoria, que avanzan en \emph{superpasos}: cada superpaso es una
+fase de cómputo local, una de envío de datos entre procesos y una \emph{barrera}, el punto en que todos
+esperan a que el último termine antes de seguir. Usamos BSPonMPI~\cite{bsponmpi}, una implementación de
+BSPlib (la biblioteca estándar de BSP) sobre MPI, el estándar de paso de mensajes entre procesos. La
+versión \emph{híbrida} combina ambos: procesos BSP entre sí y hebras OpenMP dentro de cada proceso.
+
+El modelo BSP da además una fórmula para el costo de cada superpaso, $w + hG + L$: $w$ es el tiempo de
+cómputo del proceso más cargado, $h$ la mayor cantidad de datos que un proceso envía o recibe, $G$ lo que
+cuesta transmitir cada dato y $L$ lo que cuesta cada barrera. $G$ y $L$ son propiedades de la máquina y se
+miden. Los objetivos de este laboratorio son:
 \begin{enumerate}
   \item implementar el modelo de forma correcta y reproducible;
   \item paralelizarlo con OpenMP y con BSP (BSPonMPI), por separado y de forma híbrida;
-  \item comparar dos diseños BSP con el modelo de costo $w + hG + L$~\cite{valiant1990};
-  \item medir el escalamiento, los parámetros $G$ y $L$ de la máquina y el efecto del desbalance de carga; y
-  \item calibrar parámetros del modelo contra datos reales, como en el paper.
+  \item comparar dos diseños BSP con el modelo de costo $w + hG + L$;
+  \item medir el \emph{escalamiento fuerte} ---cuánto baja el tiempo al sumar núcleos con un problema de
+    tamaño fijo---, los parámetros $G$ y $L$ de la máquina y el efecto del \emph{desbalance de carga}, que
+    aparece cuando unos procesos o hebras tienen más trabajo que otros y los demás deben esperarlos; y
+  \item \emph{calibrar} parámetros del modelo ---estimar sus valores a partir de datos observados--- contra
+    datos reales, como en el paper.
 \end{enumerate}
 
 % ------------------------------------------------------------------ modelo
@@ -143,10 +171,13 @@ laboratorio son:
 \subsection{Grilla y estado}
 
 El dominio es una grilla hexagonal de $R$ filas por $n$ columnas, con hexágonos de lado plano
-arriba (\emph{flat-top}) y las columnas impares desplazadas media celda hacia abajo. Cada celda
-tiene 6 vecinas; cuáles son depende de la paridad de su columna (figura~\ref{fig:vecindad}). La
-vecindad completa $V(x)$ son 7 celdas: la celda y sus 6 vecinas. Usamos $n$ para las columnas
-porque $C$ es la capacidad de carga del modelo.
+arriba (\emph{flat-top}) y las columnas impares desplazadas media celda hacia abajo. En memoria se
+guarda como un arreglo rectangular común de $R \times n$: el desplazamiento de media celda no se
+almacena, sólo cambia qué posiciones del arreglo cuentan como vecinas. Cada celda tiene 6 vecinas;
+cuáles son depende de la paridad de su columna (figura~\ref{fig:vecindad}). La vecindad completa
+$V(x)$ son 7 celdas: la celda y sus 6 vecinas. Llamamos \emph{mapa} a estas $R \times n$ celdas, que
+son el bosque simulado. Usamos $n$ para las columnas porque $C$ es la \emph{capacidad de carga} del
+modelo: el número máximo de escarabajos que puede sostener una celda.
 
 \begin{figure}[H]
   \centering
@@ -172,12 +203,14 @@ porque $C$ es la capacidad de carga del modelo.
 
 \subsection{Un año de simulación}
 
-\paragraph{1. Microescala.} Cada celda corre $M$ réplicas de un proceso de nacimiento y muerte de
+\paragraph{1. Microescala.} Cada celda corre $M$ \emph{réplicas} ---simulaciones independientes del
+mismo proceso desde el mismo estado, que después se promedian--- de un proceso de nacimiento y muerte de
 $N$ pasos ($\Delta\tau = 1/N$) desde $X(0) = \operatorname{round}(\pi C)$, con
 \begin{equation}
   P(n \to n+1) = b\,n\Bigl(1 - \frac{n}{C}\Bigr)\Delta\tau, \qquad P(n \to n-1) = d\,n\,\Delta\tau,
 \end{equation}
-y la nueva densidad es el promedio $\pi \leftarrow \frac{1}{M}\sum_{\ell} X_\ell(1)/C$. El equilibrio es
+y la nueva densidad es el promedio $\pi \leftarrow \frac{1}{M}\sum_{\ell} X_\ell(1)/C$. El equilibrio
+---la densidad en que nacimientos y muertes se compensan--- es
 $\pi^* = 1 - d/b = 0{,}8$, que verificamos con un test.
 
 \paragraph{2. Inclusión.} Con $w$ el número de vecinas afectadas ($\pi>0$), más 1 si la celda está
@@ -189,7 +222,7 @@ sobre ellas: si $\pi_x \ge \bar\pi_x$, emite $e_x = \gamma_1(\pi_x - \bar\pi_x)$
 $s_x = \gamma_2 e_x/m$ a cada incluida de su vecindad (también a sí misma).
 
 \paragraph{4. Actualización.} Cada celda junta lo que le llega, $\ell_x = \sum_{k\in V(x)} s_k$. Una
-contribuyente queda en $\pi_x - e_x + \ell_x$. Una no contribuyente que recibe sobrevive a la
+\emph{contribuyente} (una celda que emitió, $e_x > 0$) queda en $\pi_x - e_x + \ell_x$. Una no contribuyente que recibe sobrevive a la
 dispersión con probabilidad
 \begin{equation}
   p_S = \varphi + \rho\,\frac{4}{\pi}\arctan(\pi_x + \ell_x), \qquad \varphi + \rho \le 1,
@@ -197,7 +230,9 @@ dispersión con probabilidad
 y queda en $\pi_x + \ell_x$; si no, queda en 0 (ec.~2.3 de~\cite{liu2025}). Al final se trunca a 1.
 
 \paragraph{Frontera.} Absorbente: fuera del mapa hay celdas auxiliares con densidad 0 que reciben su
-parte de las celdas del borde pero nunca emiten. En el código son el relleno de los arreglos.
+parte de las celdas del borde pero nunca emiten. En el código son el \emph{relleno} de los arreglos:
+filas y columnas extra que rodean al mapa en memoria, para que las reglas no tengan que tratar el borde
+como un caso especial.
 
 Los parámetros son los de la Tabla~2 del paper: $b=1$, $d=0{,}2$, $C=100$, $N=100$, $M=20$,
 $\gamma_1=\gamma_2=0{,}8$, $\varphi=\rho=1/3$.
@@ -207,17 +242,21 @@ $\gamma_1=\gamma_2=0{,}8$, $\varphi=\rho=1/3$.
 \begin{enumerate}
   \item \textbf{Vecindad local.} El paper promedia sobre \emph{vecindades de interacción}: grupos de
     celdas afectadas separadas por hasta dos celdas vacías, que pueden cruzar todo el mapa. Eso no es
-    un stencil y no admite halos de ancho fijo. Usamos la vecindad de 7 celdas; es la principal
+    un stencil y no admite \emph{halos} de ancho fijo. El halo es la copia de las filas de un proceso
+    vecino que cada proceso guarda junto a las suyas para poder calcular sus filas del borde
+    (sección~\ref{sec:bsp}); si la vecindad no tiene tamaño acotado, no hay ancho de halo que alcance.
+    Usamos la vecindad de 7 celdas; es la principal
     diferencia con el paper y cambia la dinámica en manchas grandes (la media es local, no de toda la
     mancha).
   \item \textbf{Inclusión y supervivencia como en el paper}, con opciones para apagarlas
     (\texttt{--sin-inclusion}, \texttt{--supervivencia nuevas}).
   \item \textbf{$p_S$ con el factor $4/\pi$}, evaluada en la densidad tras recibir, como en el ejemplo
     de la §2.1.8 del paper.
-  \item \textbf{Sin estacionalidad}, y $X(0)=\operatorname{round}(\pi C)$.
+  \item \textbf{Sin estacionalidad} (las tasas no cambian a lo largo del año), y $X(0)=\operatorname{round}(\pi C)$.
 \end{enumerate}
 
-La figura~\ref{fig:mapa} muestra una simulación desde un foco: la infestación avanza como una mancha
+La figura~\ref{fig:mapa} muestra una simulación desde un \emph{foco} (una sola celda infestada al
+inicio): la infestación avanza como una mancha
 irregular, sin la forma hexagonal que dejaría un autómata determinista.
 
 \begin{figure}[H]
@@ -239,35 +278,55 @@ irregular, sin la forma hexagonal que dejaría un autómata determinista.
 
 \subsection{Tres reglas para que el paralelismo no cambie el resultado}
 
+Hay tres versiones del programa. La \emph{secuencial} es la referencia contra la que se comparan las demás,
+y no es un código aparte: es el mismo programa de OpenMP corrido con una sola hebra
+(\texttt{OMP\_NUM\_THREADS=1}). Por eso en las tablas aparece como ``OpenMP con 1 hebra''. La versión
+OpenMP es ese programa con varias hebras, y la versión BSP reparte el mapa entre procesos
+(sección~\ref{sec:bsp}). Para que las tres den el mismo resultado seguimos tres reglas:
+
 \begin{enumerate}
-  \item \textbf{Doble buffer.} La actualización lee $P$ (año $t$) y escribe $P_n$ (año $t+1$); al final se
-    intercambian los punteros. Sin esto una celda podría leer una vecina ya actualizada.
+  \item \textbf{Doble buffer} (dos copias del mapa). La actualización lee $P$ (año $t$) y escribe $P_n$ (año
+    $t+1$); al final se intercambian los punteros. Sin esto una celda podría leer una vecina ya actualizada.
   \item \textbf{Gather, no scatter.} Cada celda \emph{suma} lo que le entregan sus vecinas ($\ell_x$) en vez de
-    \emph{empujar} su emisión hacia ellas. Cada hebra escribe sólo sus celdas: no hay condiciones de carrera
-    ni candados.
-  \item \textbf{Números aleatorios por contador.} Cada número sale de un hash
-    (SplitMix64~\cite{steele2014}, en la línea de~\cite{salmon2011}) de (semilla, año, celda global,
-    flujo). La celda $(i,j)$ usa siempre los mismos números, la calcule quien la calcule: el resultado no
+    \emph{empujar} su emisión hacia ellas. Cada hebra escribe sólo sus celdas: no hay \emph{condiciones de
+    carrera} (dos hebras escribiendo el mismo dato a la vez, con un resultado que depende de cuál llega
+    primero) ni hacen falta \emph{candados} (mecanismos que dejan pasar a una sola hebra a la vez).
+  \item \textbf{Números aleatorios por contador.} Cada número sale de aplicar un \emph{hash} ---una función
+    que convierte una entrada en un número de apariencia aleatoria, siempre el mismo para la misma
+    entrada--- (SplitMix64~\cite{steele2014}, en la línea de~\cite{salmon2011}) a (semilla, año, celda
+    global, flujo), donde el \emph{flujo} distingue los distintos números que necesita una misma celda en un
+    mismo año. La celda $(i,j)$ usa siempre los mismos números, la calcule quien la calcule: el resultado no
     depende del número de hebras ni de procesos. Las sumas globales (población, celdas infestadas) se hacen
-    por fila y luego en serie en orden de filas, nunca con \texttt{reduction} sobre \emph{doubles}.
+    por fila y luego en serie en orden de filas, nunca con \texttt{reduction} ---la cláusula de OpenMP que
+    combina los resultados parciales de cada hebra en un orden que no está fijo--- sobre \emph{doubles}
+    (números de punto flotante de 8 bytes): con ellos, cambiar el orden de una suma cambia el redondeo y,
+    por lo tanto, el resultado.
 \end{enumerate}
 
-Con estas reglas, los tests comprueban con \texttt{memcmp} que OpenMP (1, 4 y 8 hebras, \texttt{static} y
-\texttt{dynamic}) y BSP (1, 2 y 3 procesos, diseños A y B, con y sin inclusión, y en modo híbrido) dan la
-misma grilla y las mismas series que la versión secuencial.
+Con estas reglas, los tests comprueban con \texttt{memcmp} (una comparación byte a byte de la memoria) que
+OpenMP (1, 4 y 8 hebras, con los dos repartos de filas \texttt{static} y \texttt{dynamic} que se explican
+abajo) y BSP (1, 2 y 3 procesos, diseños A y B, con y sin inclusión, y en modo híbrido) dan la misma grilla y
+las mismas series que la versión secuencial: resultados \emph{idénticos bit a bit}, es decir, los mismos
+bytes y no sólo números parecidos.
 
 \subsection{OpenMP}
 
-{\sloppy Cada regla recorre las filas con \texttt{\#pragma omp parallel for}. La microescala
-usa \texttt{schedule(runtime)} para poder comparar \texttt{static} y \texttt{dynamic}: las celdas vacías se saltan,
-así que con una infestación concentrada el trabajo por fila es muy desigual.\par}
+{\sloppy Cada regla recorre las filas con \texttt{\#pragma omp parallel for}, la directiva que reparte las
+iteraciones de un bucle entre las hebras. Cómo se reparten lo fija el \emph{schedule}: con \texttt{static}
+las filas se dividen en bloques iguales antes de empezar; con \texttt{dynamic} se van entregando a medida que
+cada hebra termina la anterior. La microescala usa \texttt{schedule(runtime)}, que deja elegir el reparto al
+ejecutar, para poder comparar los dos: las celdas vacías se saltan, así que con una infestación concentrada
+el trabajo por fila es muy desigual.\par}
 
 \subsection{BSP con BSPonMPI}
+\label{sec:bsp}
 
 La grilla se reparte en bloques de filas, uno por proceso, y cada proceso guarda filas de halo arriba y
-abajo. En los extremos del mapa el halo queda en 0 (frontera absorbente). Los halos se mandan con
-BSMP~---\texttt{bsp\_send} de las filas borde y, tras \texttt{bsp\_sync}, \texttt{bsp\_qsize},
-\texttt{bsp\_get\_tag} y \texttt{bsp\_move}---, que es lo más parecido al pseudocódigo del curso.
+abajo. En los extremos del mapa el halo queda en 0 (frontera absorbente). Los halos se mandan con BSMP
+(\emph{Bulk Synchronous Message Passing}), la parte de BSPlib que envía mensajes con etiqueta:
+\texttt{bsp\_send} encola las filas del borde para el proceso vecino, \texttt{bsp\_sync} es la barrera que
+cierra el superpaso y entrega los mensajes, y del lado que recibe \texttt{bsp\_qsize}, \texttt{bsp\_get\_tag}
+y \texttt{bsp\_move} cuentan, identifican y copian cada mensaje. Es lo más parecido al pseudocódigo del curso.
 
 \paragraph{Ancho del halo.} La emisión de una celda necesita saber qué vecinas están incluidas, y la inclusión
 de una vecina depende de \emph{sus} vecinas: con inclusión ($inc = 1$) hace falta una fila más de $P$.
@@ -284,8 +343,9 @@ superpaso 2: inclusión, emisión -> bsp_send(p±1, 1 fila de S) -> bsp_sync
 
 \paragraph{Diseño B} (halo de $2+inc$ filas, un superpaso por año): cada proceso recibe el halo \emph{antes} de la
 microescala y recalcula por su cuenta la microescala, la inclusión y la emisión de las filas de halo que
-necesita. Ahorra una barrera a cambio de cómputo redundante; es posible sólo porque el RNG por contador
-hace que dos procesos obtengan lo mismo para la misma celda.
+necesita. Ahorra una barrera a cambio de cómputo redundante; es posible sólo porque el generador de
+números aleatorios (RNG, \emph{random number generator}) por contador hace que dos procesos obtengan lo
+mismo para la misma celda.
 \begin{equation}
   T^{B}_{\text{año}} = w' + 2(2+inc)\,n\,G + L, \qquad w' = w_{\text{micro}} + w_{\text{disp}} + w_{\text{halo}} .
 \end{equation}
@@ -293,41 +353,49 @@ Los dos diseños envían la misma cantidad de datos, $(4+2\,inc)\,n$ \emph{doubl
 sólo si $L$ es grande frente a $w_{\text{halo}}$ (cómputo de hasta $2(2+inc)n$ celdas extra). Ambos diseños exigen al menos \emph{halo} filas propias por proceso; si no, el programa avisa y termina.
 
 \paragraph{Híbrido.} Dentro de cada proceso BSP las reglas usan las hebras OpenMP. Ninguna llamada
-\texttt{bsp\_*} ocurre dentro de una región paralela.
+\texttt{bsp\_*} ocurre dentro de una \emph{región paralela} (el bloque de código que ejecutan varias hebras
+a la vez).
 
 % ------------------------------------------------------------------ metodología
 \section{Metodología experimental}
 
 \begin{itemize}
-  \item \textbf{Máquina:} \Maquina, WSL2 sobre Windows, GCC~15.2 (\texttt{-O2}), OpenMPI~5 y
-    BSPonMPI~1.x compilado localmente.
+  \item \textbf{Máquina:} \Maquina, WSL2 (el subsistema de Windows que ejecuta Linux en una máquina virtual
+    liviana), GCC~15.2 (\texttt{-O2}), OpenMPI~5 (una implementación de MPI) y BSPonMPI~1.x compilado
+    localmente.
   \item \textbf{Problema base:} grilla de $256\times256$, 10 años, bosque completamente ocupado con densidades
     al azar en $[0{,}2;\,0{,}8]$ (carga pareja), inclusión activada, semilla fija.
-  \item \textbf{Repeticiones:} una corrida de calentamiento descartada y la mediana de 5 corridas. El tiempo es el
+  \item \textbf{Repeticiones:} una corrida de \emph{calentamiento} descartada (para que la caché y la
+    frecuencia del procesador se estabilicen) y la mediana de 5 corridas. El tiempo es el
     del bucle de años (\texttt{omp\_get\_wtime} / \texttt{bsp\_time}), sin E/S.
-  \item \textbf{Speedup} respecto a la versión secuencial con 1 hebra y la misma configuración del modelo, usando
-    como base la mediana de todas las corridas secuenciales de la campaña (ver la variación entre corridas en la
-    sección~\ref{sec:escala}); \textbf{eficiencia} = speedup / núcleos usados.
-  \item \textbf{Afinidad:} OpenMP con un lugar por núcleo físico, dejando al final el núcleo 0 (que en WSL2 atiende
-    al sistema), y \texttt{OMP\_PROC\_BIND=close}; BSP con
-    \texttt{mpirun --bind-to none} y sin \texttt{OMP\_PROC\_BIND} (así OpenMPI no amontona las hebras de un
-    proceso en un núcleo).
-  \item \textbf{Límite:} $p \times \text{hebras} \le 4$ núcleos físicos. Con 8 hebras se usa
-    \emph{hyperthreading} y se reporta aparte.
-  \item \textbf{Calibración:} grilla de $30\times30$, \CalMuestras{} muestras de $(\gamma_1,\varphi)$ $\times$
+  \item \textbf{Speedup} (aceleración) = tiempo secuencial / tiempo paralelo, con la versión secuencial de 1
+    hebra y la misma configuración del modelo, usando como base la mediana de todas las corridas secuenciales de
+    la campaña (ver la variación entre corridas en la sección~\ref{sec:escala}); \textbf{eficiencia} = speedup /
+    núcleos usados (1 sería un aprovechamiento perfecto de cada núcleo).
+  \item \textbf{Afinidad} (a qué núcleo queda fijada cada hebra o proceso): OpenMP con un \emph{lugar} ---el
+    conjunto de núcleos donde puede correr una hebra--- por núcleo físico, dejando al final el núcleo 0 (que en
+    WSL2 atiende al sistema), y \texttt{OMP\_PROC\_BIND=close} (hebras en núcleos contiguos); BSP con
+    \texttt{mpirun --bind-to none} (los procesos no quedan fijados a ningún núcleo) y sin
+    \texttt{OMP\_PROC\_BIND} (así OpenMPI no amontona las hebras de un proceso en un núcleo).
+  \item \textbf{Límite:} $p \times \text{hebras} \le 4$ núcleos físicos, con $p$ el número de procesos. Con 8
+    hebras se usa \emph{hyperthreading} ---dos hebras de hardware que comparten un mismo núcleo físico--- y se
+    reporta aparte.
+  \item \textbf{Calibración:} grilla de $30\times30$, \CalMuestras{} muestras ---pares de valores sorteados--- de $(\gamma_1,\varphi)$ $\times$
     \CalReplicas{} réplicas, 70 años, con el programa \texttt{calibrar} (OpenMP sobre las simulaciones); todo se
     reproduce con \texttt{scripts/calibracion.sh} (sección~\ref{sec:calibracion}).
 \end{itemize}
 
 \paragraph{Una base secuencial honesta.} En las primeras mediciones, dos hebras en el \emph{mismo} núcleo físico
 rendían el doble que una. Eso indicaba que una sola hebra no aprovechaba el núcleo: cada réplica de la
-microescala es una cadena de operaciones dependientes con saltos impredecibles. Reescribimos el bucle para
+microescala es una cadena de operaciones dependientes con saltos impredecibles (bifurcaciones \texttt{if}
+cuyo resultado el procesador no logra anticipar, lo que lo obliga a detenerse). Reescribimos el bucle para
 avanzar las $M$ réplicas juntas, sin saltos (con los mismos números aleatorios y el mismo resultado bit a
 bit), y el tiempo secuencial bajó a cerca de la mitad. Sin esa corrección, los speedups habrían salido
-superlineales por una mala base y no por el paralelismo.
+\emph{superlineales} (mayores que el número de núcleos) por una mala base y no por el paralelismo.
 
 \paragraph{Advertencia sobre $G$ y $L$.} Todos los procesos BSP corren en la misma máquina: los mensajes van por
-memoria compartida, no por una red. $G$ y $L$ salen mucho más chicos que en un clúster, así que la
+memoria compartida, no por una red. $G$ y $L$ salen mucho más chicos que en un \emph{clúster} (varios
+computadores conectados por una red), así que la
 comparación de diseños queda inclinada hacia el que ahorra cómputo y no hacia el que ahorra mensajes.
 
 % ------------------------------------------------------------------ resultados

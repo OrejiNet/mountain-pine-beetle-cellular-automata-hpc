@@ -6,14 +6,16 @@ Antes de medir verificamos que el paralelismo no cambia el resultado. Los tests 
 \texttt{make test-bsp}) comparan con \texttt{memcmp} la grilla final y las series de la versión secuencial
 contra OpenMP con 1 y 4 hebras (\texttt{static} y \texttt{dynamic}) y con 8 hebras sobre una grilla de 3 filas
 (más hebras que filas) y contra
-BSP con 1, 2 y 3 procesos, diseños A y B, con y sin inclusión y en modo híbrido $2\times2$. Todas coinciden
-bit a bit. Para asegurarnos de que el test de BSP detecta errores, lo probamos con una mutación: enviando
+BSP con 1, 2 y 3 procesos, diseños A y B, con y sin inclusión y en modo híbrido $2\times2$ (2 procesos con 2
+hebras cada uno). Todas coinciden bit a bit. Para asegurarnos de que el test de BSP detecta errores, lo
+probamos con una \emph{mutación} (un error introducido a propósito para ver si el test lo detecta): enviando
 una fila de halo menos de lo necesario, el test falla con inclusión (como debe) y pasa sin ella (donde
 una fila basta). Durante el desarrollo, ese mismo test encontró un error real en el diseño B: el rango
 de filas en que se calculaba la inclusión dejaba sin calcular la fila más externa del halo.
 
 También verificamos el modelo: sólo con la microescala, una celda converge a $\pi \approx 0{,}80 = 1 - d/b$; sin
-pérdidas ni sorteos la dispersión conserva la masa; las densidades se mantienen en $[0,1]$; y la frecuencia de
+pérdidas ni sorteos la dispersión conserva la masa (el total de escarabajos no cambia); las densidades se
+mantienen en $[0,1]$; y la frecuencia de
 inclusión de una celda aislada coincide con $p_I$.
 
 \paragraph{Desviación conocida.} La microescala salta las celdas con $X(0) = \operatorname{round}(\pi C) = 0$
@@ -68,17 +70,21 @@ segunda hebra de cada núcleo aprovecha. Esa mejora no es escalamiento: son 4 n�
 \label{sec:gl}
 
 Medimos $G$ y $L$ con dos patrones de comunicación (tabla~\ref{tab:gl}, figura~\ref{fig:gl}). Con
-\texttt{bsp\_put} de una palabra a la vez, como el programa \emph{bspbench} de Bisseling~\cite{bisseling2020}, cada
-palabra cuesta $G \approx \GputCuatroNs$~ns con $p=4$, unos \GputCuatroFlops{} flops: es el costo fijo de cada
-mensaje en BSPonMPI, no el ancho de banda. Con \texttt{bsp\_send} de bloques grandes, que es lo que hacen los
-halos del simulador, $G$ baja a \GsendCuatroNs~ns por \emph{double} (\GsendCuatroFlops{} flops), y
-$L = \LsendCuatroUs$~\textmu s. En ese caso el ajuste lineal es pobre ($R^2$ bajo) porque $G\,h$ es pequeño
-frente a $L$ y al ruido: en una sola máquina, mandar datos es casi gratis.
+\texttt{bsp\_put} (que escribe directamente en la memoria de otro proceso) de una \emph{palabra} ---un
+número--- a la vez, como el programa \emph{bspbench} de Bisseling~\cite{bisseling2020}, cada palabra cuesta
+$G \approx \GputCuatroNs$~ns con $p=4$, unos \GputCuatroFlops{} \emph{flops} (operaciones de punto flotante
+que el procesador podría haber hecho en ese tiempo): es el costo fijo de cada mensaje en BSPonMPI, no el
+\emph{ancho de banda} (los datos por segundo que admite el canal). Con \texttt{bsp\_send} de bloques grandes,
+que es lo que hacen los halos del simulador, $G$ baja a \GsendCuatroNs~ns por \emph{double}
+(\GsendCuatroFlops{} flops), y $L = \LsendCuatroUs$~\textmu s. En ese caso el ajuste lineal es pobre ($R^2$
+bajo; $R^2$ mide qué fracción de la variación de los tiempos explica la recta, y vale 1 si el ajuste es
+perfecto) porque $G\,h$ es pequeño frente a $L$ y al ruido: en una sola máquina, mandar datos es casi gratis.
 
 \begin{table}[H]
   \centering
   \caption{$G$ y $L$ medidos con BSPonMPI en la máquina local. $L = T(0)$ (superpaso vacío) y $G$ es la pendiente
-    de $T(h) - L$ por mínimos cuadrados. En flops, con la tasa de un DAXPY medida en el proceso 0.}
+    de $T(h) - L$ por mínimos cuadrados. En flops, con la tasa de un DAXPY ($y \leftarrow a\,x + y$ sobre
+    vectores, la operación estándar para medir flops) medida en el proceso 0.}
   \label{tab:gl}
   \TablaGL
 \end{table}
@@ -127,7 +133,8 @@ por celda. Con $p = 2$ las diferencias son del tamaño del ruido de medición.
 
 \subsection{Desbalance de carga}
 
-Con la condición inicial \emph{mancha} (un disco central de radio $R/6$ con densidades en $[0{,}2;\,0{,}8]$), sólo
+Con la \emph{condición inicial} (el mapa del año 0) \emph{mancha} ---un disco central de radio $R/6$ con
+densidades en $[0{,}2;\,0{,}8]$---, sólo
 las filas del centro tienen trabajo: las celdas vacías se saltan la microescala. La tabla~\ref{tab:desbalance}
 y la figura~\ref{fig:desbalance} lo muestran.
 
@@ -151,7 +158,8 @@ Con carga pareja los 4 procesos computan lo mismo, pero no a la misma velocidad:
 corren a la misma frecuencia, y el más rápido espera \DesUnifEspera~s en total en las barreras. Con la mancha, el proceso más cargado computa \DesManchaRazon{} veces lo del menos
 cargado, y éste pasa \DesManchaEspera~s esperando en \texttt{bsp\_sync}: el superpaso dura lo que el más lento
 ($w = \max_p w_p$), tal como dice el modelo BSP. El reparto por bloques no puede corregir esto sin mover
-filas entre procesos (reparto dinámico o por peso), lo que dejamos como trabajo futuro.
+filas entre procesos (reparto dinámico, o por peso: dar menos filas a quien tiene más celdas infestadas), lo
+que dejamos como trabajo futuro.
 
 Dentro de un proceso sí hay una solución simple: con \texttt{schedule(dynamic)} las hebras toman filas a medida
 que terminan, y el tiempo con 4 hebras baja de \DesStatic~s a \DesDynamic~s (\DesMejora\,\% menos). El costo de \texttt{dynamic} es repartir
@@ -163,30 +171,42 @@ fila por fila en tiempo de ejecución, que es despreciable frente a los milisegu
 \paragraph{Método.} Calibramos $\gamma_1$ y $\varphi$ como en la §4.3.2 de~\cite{liu2025}. El paper cita el
 enfoque teórico de la medida de Breidt, Butler y Estep~\cite{breidt2011}, pero el código de los autores usa
 la función \texttt{invert\_to\_kde} del paquete BET~\cite{bet}, que resuelve el \emph{problema inverso
-estocástico consistente con los datos}~\cite{butler2018}: si $Q(\lambda)$ es una estadística del patrón
-simulado con parámetros $\lambda = (\gamma_1, \varphi)$,
+estocástico consistente con los datos}~\cite{butler2018}. En vez de buscar un único valor de los
+parámetros, ese método busca qué distribución de parámetros, pasada por el modelo, reproduce la
+distribución observada de una \emph{estadística}: un número que resume el mapa (por ejemplo, cuántas celdas
+están afectadas). Si $Q(\lambda)$ es una estadística del patrón simulado con parámetros
+$\lambda = (\gamma_1, \varphi)$,
 \begin{equation}
   \pi_{\text{post}}(\lambda) = \pi_{\text{prior}}(\lambda)\,
   \frac{\pi_{\text{obs}}\bigl(Q(\lambda)\bigr)}{\pi_{\text{pred}}\bigl(Q(\lambda)\bigr)} ,
 \end{equation}
-donde $\pi_{\text{pred}}$ es la densidad de $Q$ cuando $\lambda$ sigue el prior y $\pi_{\text{obs}}$ la de los datos.
-Implementamos lo mismo (\texttt{scripts/calibracion.py}): densidades por KDE gaussiano con la regla de Scott y,
-como diagnóstico, el promedio de la razón $r = \pi_{\text{obs}}/\pi_{\text{pred}}$ sobre el prior, que debe ser
+donde cada $\pi$ con subíndice es una \emph{densidad de probabilidad}, no la densidad de escarabajos. El
+\emph{prior} $\pi_{\text{prior}}$ describe qué valores de los parámetros se consideran posibles antes de mirar
+los datos, y el \emph{posterior} $\pi_{\text{post}}$ qué valores quedan después de mirarlos; $\pi_{\text{pred}}$
+es la densidad de $Q$ cuando $\lambda$ sigue el prior y $\pi_{\text{obs}}$ la de los datos. Implementamos lo
+mismo (\texttt{scripts/calibracion.py}): densidades por KDE gaussiano (\emph{kernel density estimation}: cada
+muestra aporta una pequeña campana de Gauss y la densidad es la suma de todas) con la regla de Scott (la
+fórmula estándar para el ancho de esas campanas) y, como diagnóstico, el promedio $E[r]$ de la razón
+$r = \pi_{\text{obs}}/\pi_{\text{pred}}$ sobre el prior, que debe ser
 cercano a 1 si el modelo puede producir los datos. Prior uniforme en el dominio del código de los autores,
 $\gamma_1 \in [0{,}6;\,1]$ y $\varphi \in [1/6;\,5/6]$, con $\gamma_2 = 0{,}8$ y $\rho = 1/3$ fijos. Como
 $\varphi + \rho$ puede pasar de 1, en la calibración se interpreta $p_S > 1$ como supervivencia segura.
 
 \paragraph{Datos.} El servidor de ScienceBase no respondió desde nuestra máquina, así que usamos la grilla de
 $30\times30$ que procesaron los autores (figura~26 del paper, CC~BY~4.0), digitalizada desde el PDF
-(\texttt{scripts/datos\_fig26.py}): \CalObsAfectadas{} celdas afectadas. Siguiendo al paper, se agrega ruido
-$N(0;\,0{,}2^2)$ a las celdas afectadas y $N(0;\,0{,}6^2)$ a sus vecinas, y se calculan las tres
-estadísticas del paper (celdas afectadas, densidad media y complejidad del borde) sobre 10\,000 versiones con
-ruido; con el ruido, el número medio de celdas afectadas sube a \CalObsRuidoAfectadas.
+(\texttt{scripts/datos\_fig26.py}): \CalObsAfectadas{} celdas afectadas. Siguiendo al paper, se agrega
+\emph{ruido} ---un error al azar con distribución normal de media 0--- $N(0;\,0{,}2^2)$ a las celdas afectadas
+y $N(0;\,0{,}6^2)$ a sus vecinas, y se calculan las tres estadísticas del paper sobre 10\,000 versiones con
+ruido: las celdas afectadas, la densidad media y la \emph{complejidad del borde}, que es el promedio, sobre
+las celdas afectadas, de cuántos de sus 6 lados dan a una celda no afectada (mide qué tan irregular es la
+forma de la mancha). Con el ruido, el número medio de celdas afectadas sube a \CalObsRuidoAfectadas.
 
 \paragraph{Condición inicial y años.} Ni el paper ni el código de los autores dicen desde qué estado parte la
-simulación. Usamos un foco de 7 celdas (densidad 0{,}5) en el centroide del patrón observado. Con 30 años el
+simulación. Usamos un foco de 7 celdas (densidad 0{,}5) en el centroide (el centro de masa) del patrón
+observado. Con 30 años el
 modelo no alcanzaba el tamaño observado ni con los parámetros más favorables (a lo más unas 120 celdas), porque
-nuestra vecindad local propaga más lento que las vecindades de interacción del paper. Con una corrida piloto
+nuestra vecindad local propaga más lento que las vecindades de interacción del paper. Con una corrida
+\emph{piloto} (corta, de prueba)
 elegimos $T = 70$ años, con el que las 260 celdas observadas (sin ruido) quedan cerca de la mediana del modelo.
 Esta elección usa los mismos datos con que se calibra, así que todo el posterior que sigue es
 \emph{condicional a $T = 70$}; la tabla~\ref{tab:sensibilidad} muestra cuánto cambia con otros $T$.
@@ -198,14 +218,17 @@ orden, así que el resultado es idéntico con cualquier número de hebras (test)
 \CalTiempoMin~minutos. El speedup es \CalSpdos{} con 2 hebras, \CalSpcuatro{} con 4 y \CalSpocho{} con 8, menor que en
 el simulador. Para ver si el límite está en el código o en la máquina, corrimos 4 procesos independientes de una
 hebra a la vez, sin nada compartido entre ellos: cada uno tarda \CalLentitud{} veces lo que tarda solo. Ese es un
-límite del hardware (frecuencia más baja con todos los núcleos activos, caché L3 compartida o límites de energía
+límite del hardware (frecuencia más baja con todos los núcleos activos, caché L3 compartida ---la memoria
+rápida del procesador que usan todos los núcleos--- o límites de energía
 de WSL2; no medimos cuál pesa más), y deja un techo práctico de $\approx\CalTecho$ con 4 núcleos, del cual
 \texttt{calibrar} alcanza el \CalFraccionTecho\,\%.
 
 \begin{table}[H]
   \centering
   \caption{Posterior de $(\gamma_1, \varphi)$ con cada estadística, \textbf{condicional a $T = 70$ años}. $E[r]$ con
-    su error estándar Monte Carlo (bootstrap); $n_{\text{ef}}$: número efectivo de muestras con peso. Observado:
+    su error estándar Monte Carlo ---la incertidumbre que deja usar un número finito de simulaciones---, estimado
+    por \emph{bootstrap} (remuestreando las simulaciones); $n_{\text{ef}}$: número efectivo de muestras, es
+    decir, cuántas de las muestras pesan de verdad en el posterior. Observado:
     media de la estadística en las versiones con ruido. Entre corchetes, el intervalo del 5 al 95\,\%.}
   \label{tab:calibracion}
   \small\TablaCalibracion
