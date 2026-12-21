@@ -16,6 +16,11 @@ También verificamos el modelo: sólo con la microescala, una celda converge a $
 pérdidas ni sorteos la dispersión conserva la masa; las densidades se mantienen en $[0,1]$; y la frecuencia de
 inclusión de una celda aislada coincide con $p_I$.
 
+\paragraph{Desviación conocida.} La microescala salta las celdas con $X(0) = \operatorname{round}(\pi C) = 0$
+en vez de dejarlas en cero: para $0 < \pi < 1/(2C)$ la celda conserva una densidad que ya no vuelve a cero y
+sigue contando como infestada. No ocurre en las corridas de rendimiento; en la calibración aparecen hasta
+cuatro celdas así, menos del 1\,\% de las afectadas. Lo vimos después de medir y preferimos dejar constancia.
+
 \subsection{Escalamiento fuerte}
 \label{sec:escala}
 

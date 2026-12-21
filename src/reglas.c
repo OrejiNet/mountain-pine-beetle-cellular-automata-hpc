@@ -86,6 +86,16 @@ void microescala(Grilla *P, const Params *p, int anio, int fila_global0, int i0,
         for (int j = 1; j <= P->cols; j++) {
             double *x = &P->v[IDX(P, i, j)];
             int n0 = (int)lround(*x * p->C);
+            /*
+             * Desviación conocida (ver docs/modelo.md, "Limitaciones conocidas").
+             * Con n0 == 0 el modelo daría pi = (suma de n)/(M*C) = 0, pero aquí la
+             * celda conserva su densidad. Sólo cambia algo para 0 < pi < 0.5/C, un
+             * valor que no corresponde a ningún número entero de escarabajos: esas
+             * celdas ya no vuelven a 0 y siguen contando como infestadas. Medido:
+             * hasta 4 celdas sobre 652 en la calibración (phi = 5/6) y ninguna en
+             * las corridas de rendimiento. El arreglo es *x = 0.0 antes de seguir,
+             * pero cambia las cifras ya medidas del informe.
+             */
             if (n0 == 0)
                 continue;
             int64_t celda = (int64_t)fg * p->cols + (j - 1);
