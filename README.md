@@ -20,7 +20,13 @@ Modelo base: [Liu & Estep (2025), *Royal Society Open Science*](https://doi.org/
 
 Detalles: [`docs/modelo.md`](docs/modelo.md) y [`docs/paralelizacion.md`](docs/paralelizacion.md).
 
-**Presentación de las reglas y la paralelización híbrida:** [`docs/presentacion/index.html`](docs/presentacion/index.html). Descárgala y ábrela en el navegador; se navega con las flechas del teclado.
+**Presentaciones.** HTML autocontenido (las imágenes van embebidas): descárgalas y ábrelas en el navegador, se navega con las flechas del teclado.
+
+| Archivo | Cuándo | Qué es |
+|---|---|---|
+| [`primera-presentacion.html`](docs/presentacion/primera-presentacion.html) | 30 nov 2026 | La idea: el sistema, las tres reglas y la paralelización híbrida. 17 diapositivas. |
+| [`borrador-diciembre.html`](docs/presentacion/borrador-diciembre.html) | dic 2026 | La anterior más las diapositivas de resultados, antes de reestructurarlas. 22 diapositivas; no se presentó. |
+| [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 21 dic 2026 | La defensa del proyecto: código y resultados. 17 diapositivas. |
 
 ## Estructura
 
