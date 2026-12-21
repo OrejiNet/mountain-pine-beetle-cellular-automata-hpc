@@ -179,13 +179,14 @@ table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-s
   <h2>El mapa, la grilla y el hexágono</h2>
   <div class="split">
     <div>
-      <p class="lead" style="margin-top:0">El estado del autómata es un <b>mapa</b>: una matriz con una densidad por celda, cada una un trozo de bosque de ~1,8 km. No es una abstracción: se puede abrir como archivo. Un trozo del patrón real de la figura 26 (<code>datos/fig26_observado.csv</code>):</p>
+      <p class="lead" style="margin-top:0">El estado del autómata es un <b>mapa</b>: una matriz con la densidad de cada celda, un trozo de bosque de ~1,8 km. Así se ve un fragmento del patrón real de la figura 26:</p>
 <pre style="font-size:clamp(12px,.85vw,15px);margin:.1em 0 .5em;display:inline-block">0.63  0.63  0.64  0.64  0.64  0.64  0.00  0.00
 0.63  0.62  0.63  0.64  0.64  0.00  0.00  0.00
 0.64  0.63  0.64  0.63  0.64  0.00  0.00  0.00
 0.64  0.64  0.64  0.63  0.64  0.00  0.00  0.00</pre>
       <ul>
-        <li><b>Hexágonos en un arreglo rectangular.</b> Las columnas impares están bajadas media celda, pero eso no se guarda: el mapa es un arreglo común de filas × columnas, y la paridad de la columna sólo decide cuáles 6 posiciones son vecinas.</li>
+        <li><b>Hexágonos en un arreglo rectangular</b> (coordenadas desplazadas, disposición <i>odd-q</i>). Las columnas impares están bajadas media celda, pero eso no se guarda: el mapa es un arreglo común de filas × columnas, y la paridad de la columna sólo decide cuáles 6 posiciones son vecinas. El modelo sólo usa quién es vecino de quién; dos tests verifican esas 6 vecinas y que la relación sea simétrica.</li>
+        <li><b>¿Por qué hexágonos?</b> Las 6 vecinas están a la misma distancia. En una grilla cuadrada con 8 vecinas, las diagonales quedan a √2 y la plaga avanzaría más rápido en diagonal.</li>
         <li><b>Grilla = mapa + relleno.</b> Alrededor del mapa hay celdas extra que no son bosque. En el borde valen 0, así que lo que sale se pierde (<b>frontera absorbente</b>), sin ningún <code>if</code> de borde en las reglas.</li>
         <li><b>Halo.</b> Cuando el mapa se reparte en franjas de filas entre procesos, las filas de relleno de arriba y abajo guardan una copia de las filas del vecino. Son de 1 a 3 filas según el diseño; las columnas de relleno, siempre 1.</li>
       </ul>
@@ -203,7 +204,13 @@ table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-s
     <div style="display:flex;flex-direction:column;gap:10px;min-width:0;font-size:15px">
       <p class="lead" style="margin:0">Cada año se aplican tres reglas, en orden, en dos escalas:</p>
       <div class="grp">Microescala <small>dentro de cada celda, sin mirar a las vecinas · en el costo BSP, w<sub>micro</sub></small></div>
-      <div class="card"><h3>Regla 1 · crecer</h3>Dentro de cada celda nacen y mueren escarabajos al azar: <b>M = 20 réplicas de N = 100 pasos</b>, y se promedian. No mira a las vecinas. Son 2.000 sorteos por celda y año: es lo más caro del cómputo.</div>
+      <div class="card"><h3>Regla 1 · crecer</h3>Nacimientos y muertes al azar, en tres pasos:
+        <ol style="margin:.35em 0 .3em;padding-left:1.3em">
+          <li>La densidad se pasa a escarabajos: π = 0,30 → <b>30</b> (de un máximo de C = 100).</li>
+          <li>El año se divide en <b>N = 100 pasos</b>; en cada uno, un sorteo decide si nace uno, muere uno o nada.</li>
+          <li>Como es al azar, ese año se simula <b>M = 20 veces</b> por separado (las réplicas) y se promedia. En este ejemplo terminaron entre 37 y 57, con promedio 47,2: la nueva densidad es <b>π = 0,472</b>.</li>
+        </ol>
+        20 × 100 = <b>2.000 sorteos por celda y año</b>: lo más caro del cómputo.</div>
       <div class="grp">Dispersión <small>entre celdas vecinas · en el costo BSP, w<sub>disp</sub></small></div>
       <div class="card"><h3>Regla 2 · participar y emitir</h3>Cada celda participa con <b>p<sub>I</sub> = w/(1+w) · d<sub>máx</sub></b> (al azar), con w las celdas con escarabajos en su vecindad y d<sub>máx</sub> su mayor diferencia de densidad con una vecina. Si participa y está sobre el promedio <span style="text-decoration:overline">π</span> de las que participan en su vecindad, emite <b>e = γ₁(π − <span style="text-decoration:overline">π</span>)</b>.</div>
       <div class="card"><h3>Regla 3 · llegar y sobrevivir</h3>Cada emisora entrega <b>γ₂·e/m</b> a las m que participan en su vecindad. La que emitió queda en π − e + llegada. La que no emitió sobrevive con <b>p<sub>S</sub> = φ + ρ(4/π)·arctan(π + llegada)</b>; si no, queda en 0.</div>
@@ -944,13 +951,13 @@ function paso(P, R, C, p, M) {
       fit.style.transform = ''; fit.style.width = ''; fit.style.height = ''; sl.style.overflow = '';
       const cs = getComputedStyle(sl), avail = sl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
       if (fit.scrollHeight <= avail + 1) continue;
-      let k = avail / fit.scrollHeight;
-      for (let n = 0; n < 6; n++) {
-        fit.style.width = (100/k) + '%'; fit.style.height = (avail/k) + 'px'; fit.style.transform = 'scale(' + k + ')';
-        if (fit.scrollHeight <= avail/k + 1) break;
-        k *= (avail/k) / fit.scrollHeight;
-      }
       sl.style.overflow = 'hidden';
+      // al escalar hay más ancho y el texto ocupa menos líneas: se busca la escala más grande que cabe
+      const cabe = k => { fit.style.width = (100/k) + '%'; fit.style.height = ''; return fit.scrollHeight <= avail/k + 1; };
+      let lo = avail / fit.scrollHeight, hi = 1;
+      while (!cabe(lo) && lo > 0.3) lo *= 0.9;
+      for (let n = 0; n < 8; n++) { const m = (lo + hi)/2; if (cabe(m)) lo = m; else hi = m; }
+      fit.style.width = (100/lo) + '%'; fit.style.height = (avail/lo) + 'px'; fit.style.transform = 'scale(' + lo + ')';
     }
   };
   let espera; addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(encajar, 150); });
