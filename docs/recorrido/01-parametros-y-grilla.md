@@ -4,7 +4,8 @@
 [`include/grilla.h`](../../include/grilla.h), [`src/grilla.c`](../../src/grilla.c) · 160 líneas en total.
 
 Empezamos acá porque **todo el resto son índices sobre esta estructura**. Si
-esto queda claro, `reglas.c` y `bsp_sim.c` se leen solos; si no, no hay forma.
+esto queda claro, `reglas.c` y `bsp_sim.c` se leen sin dificultad; si no, resultan
+difíciles de seguir.
 
 ---
 
@@ -48,7 +49,7 @@ así que las columnas de relleno nunca traen datos de nadie: sólo hacen de
 frontera, y con una basta porque la vecindad hexagonal alcanza una sola celda
 hacia los lados. Las filas hacen los dos trabajos, y por eso son las que varían.
 
-> Ojo con el vocabulario: en la literatura de *stencils*, "halo" o *ghost
+> Nota sobre el vocabulario: en la literatura de *stencils*, "halo" o *ghost
 > cells* es todo el anillo de celdas prestadas, por los cuatro lados. Acá la
 > palabra se angostó a las filas porque sólo las filas se prestan.
 
@@ -201,9 +202,18 @@ las dos.
 El mapa de 50×50 se guarda en un arreglo más grande, con filas y columnas de
 sobra alrededor. Ese marco sirve para dos cosas a la vez:
 
-- En el borde del mundo son celdas vacías que se tragan a los escarabajos que
-  se van: la **frontera absorbente**.
+- En el borde del mapa son celdas con densidad 0 que reciben lo que emiten las
+  celdas del borde y nunca lo devuelven: los escarabajos que salen del mapa se
+  pierden. Es la **condición de frontera absorbente**.
 - Entre procesadores son la copia de las filas del vecino: el **halo**.
+
+Una **condición de frontera** es la regla que dice qué pasa en el borde del
+dominio simulado. Las tres clásicas son la *absorbente* (lo que sale se pierde,
+la de este proyecto), la *reflectante* (lo que llega al borde se devuelve hacia
+adentro) y la *periódica* (el mapa se cierra sobre sí mismo, y lo que sale por
+un lado entra por el opuesto). La absorbente es la natural acá: el mapa es un
+recorte de un bosque más grande, y los escarabajos que salen de él no vuelven a
+contarse.
 
 La regla no distingue un caso del otro, y por eso no hay ni un `if` de borde en
 `reglas.c`.
@@ -247,10 +257,10 @@ código.
 
 ### Los parámetros tienen una restricción física entre ellos
 
-No son sólo un saco de números. La microescala sortea **un solo número al azar
-por pasito** para decidir entre nacer, morir o nada. Para que eso sea una
+No son valores independientes entre sí. La microescala sortea **un solo número al azar
+por paso** para decidir entre nacer, morir o nada. Para que eso sea una
 partición válida, las dos probabilidades tienen que caber en 1. Esa es la única
-regla que `params_validar` existe para defender, y `N` es la perilla con la que
+regla que `params_validar` existe para defender, y `N` es el parámetro con el que
 se cumple.
 
 ---
@@ -289,7 +299,7 @@ sub-pasos a este nivel, el tiempo fino vive dentro de la regla 1.
 
 Las cinco de la microescala. `C = 100` es cuántos escarabajos caben en una
 celda, así que la densidad $\pi$ de una celda son $n/C$ escarabajos. `N = 100`
-son los pasitos en que se divide el año. `M = 20` son las cadenas
+son los pasos en que se divide el año. `M = 20` son las cadenas
 independientes que se corren y después se promedian.
 
 Multiplicar `M × N` da **2000 números al azar por celda y por año**. Esa es la
@@ -445,7 +455,7 @@ problema.
 23      return 0;
 ```
 
-**Ojo con la convención:** devuelve `1` al fallar, no `-1`. Por eso `cli.c:76`
+**Convención de retorno:** devuelve `1` al fallar, no `-1`. Por eso `cli.c:76`
 tiene que traducir: `return params_validar(p) ? -1 : 0;`.
 
 ## `include/grilla.h` — 44 líneas
@@ -489,7 +499,7 @@ La línea más usada del proyecto. Tres cosas:
 42  void grilla_copiar(Grilla *dst, const Grilla *src);
 ```
 
-Cuatro operaciones y ninguna más: no hay *getters* ni *setters*, se accede con
+Son sólo cuatro operaciones: no hay *getters* ni *setters*, se accede con
 `IDX` directo.
 
 El **doble buffer** que aparece en `grilla_intercambiar` es la técnica de tener

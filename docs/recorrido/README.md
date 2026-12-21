@@ -10,13 +10,13 @@ Cada pieza tiene **dos niveles** y al final un **puente** entre ellos:
 1. **Nivel alto** — qué problema resuelve esa parte y cuáles son las ideas que
    hay que retener. Sin una sola línea de código.
 2. **Nivel bajo** — el código entero, línea por línea, con los detalles de C que
-   importan y los que son trampa.
+   importan y los que suelen inducir a error.
 3. **El puente** — una tabla que dice en qué línea exacta vive cada idea del
    nivel alto.
 
 **Regla de escritura:** cada término nuevo se define donde aparece por primera
-vez, aunque sea de pasada y aunque "todo el mundo sepa qué es". Nada de dar por
-sabido *halo*, *hebra*, *doble buffer* o *RNG*. Si un término pertenece a una
+vez, aunque sea de pasada y aunque parezca conocido. No se da por sabido *halo*,
+*hebra*, *doble buffer* ni *RNG*. Si un término pertenece a una
 pieza posterior, se da una definición corta y se dice en cuál se ve completo.
 
 ## El orden, y por qué
