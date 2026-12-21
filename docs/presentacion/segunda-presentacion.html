@@ -150,10 +150,10 @@ a{color:var(--peach)}
   <p class="lead" style="max-width:none">Grilla hexagonal: cada celda tiene 6 vecinas y guarda la densidad de escarabajos π ∈ [0, 1]. Cada año se aplican tres reglas, en orden y con una sincronización entre una y otra.</p>
   <div class="cols" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     <div class="card"><h3>Regla 1 · crecer</h3>Dentro de cada celda nacen y mueren escarabajos al azar: <b>M = 20 réplicas de N = 100 pasos</b>, y se promedian. No mira a las vecinas. Son 2.000 sorteos por celda y año: es lo más caro del cómputo.</div>
-    <div class="card"><h3>Regla 2 · participar y emitir</h3>Cada celda participa con <b>p<sub>I</sub> = w/(1+w) · d<sub>máx</sub></b> (al azar). Si participa y está sobre el promedio π̄ de las que participan en su vecindad, emite <b>e = γ₁(π − π̄)</b>.</div>
+    <div class="card"><h3>Regla 2 · participar y emitir</h3>Cada celda participa con <b>p<sub>I</sub> = w/(1+w) · d<sub>máx</sub></b> (al azar). Si participa y está sobre el promedio <span style="text-decoration:overline">π</span> de las que participan en su vecindad, emite <b>e = γ₁(π − <span style="text-decoration:overline">π</span>)</b>.</div>
     <div class="card"><h3>Regla 3 · llegar y sobrevivir</h3>Cada emisora entrega <b>γ₂·e/m</b> a las m que participan en su vecindad. La que emitió queda en π − e + llegada. La que no emitió sobrevive con <b>p<sub>S</sub> = φ + ρ(4/π)·arctan(π + llegada)</b>; si no, queda en 0.</div>
   </div>
-  <p style="font-size:15px;color:var(--soft);margin-top:1em">Parámetros de la Tabla 2 de Liu &amp; Estep (2025). Diferencia con el paper: usamos la vecindad local de 7 celdas en vez de las "vecindades de interacción", que pueden cruzar todo el mapa, para poder paralelizar con halos.</p>
+  <p style="font-size:15px;color:var(--soft);margin-top:1em">Modelo original: Liu &amp; Estep (2025), con sus parámetros. Nuestro único cambio: el promedio de la regla 2 usa la celda y sus 6 vecinas, en vez de toda la mancha de celdas infestadas cercanas (que puede cruzar el mapa), para poder paralelizar con halos.</p>
 </section>
 
 <!-- 3. Representación -->
@@ -227,14 +227,14 @@ a{color:var(--peach)}
             double *x = &amp;P-&gt;v[IDX(P, i, j)];
             int n0 = (int)lround(*x * p-&gt;C);
             if (n0 == 0)
-                continue;                             <span class="c">/* celda vacía: sin trabajo */</span>
+                continue;                             <span class="c">/* X(0) = 0: se salta la celda */</span>
             int64_t celda = (int64_t)fg * p-&gt;cols + (j - 1);
             *x = (double)replicas(p, nace, cambia, anio, celda, n0)
                  / ((double)p-&gt;M * p-&gt;C);             <span class="c">/* promedio de M réplicas */</span>
         }
     }
 }</pre>
-      <p style="font-size:15px;margin:.6em 0 0">Regla 1 en <code>src/reglas.c</code>: las filas se reparten entre hebras. Las celdas vacías se saltan, y de ahí viene el desbalance; por eso el <code>schedule</code> se elige al ejecutar.</p>
+      <p style="font-size:15px;margin:.6em 0 0">Regla 1 en <code>src/reglas.c</code>: las filas se reparten entre hebras. Las celdas sin escarabajos (X(0) = 0) se saltan, y de ahí viene el desbalance; por eso el <code>schedule</code> se elige al ejecutar.</p>
     </div>
     <div>
 <pre style="font-size:12px;line-height:1.45;margin:0"><span class="c">/* Finalizador de SplitMix64 (Steele, Lea y Flood 2014). */</span>
@@ -390,10 +390,11 @@ informar(&quot;bsp_B_foco_central&quot;,     igual_secuencial(&amp;p, &#x27;B&#x
 	OMP_NUM_THREADS=1 mpirun -np 3 ./build/test_bsp
 	OMP_NUM_THREADS=2 mpirun -x OMP_NUM_THREADS -np 2 \
 	    ./build/test_bsp</pre>
-      <ul style="font-size:16px;margin-top:.6em">
+      <ul style="font-size:14.5px;margin-top:.5em">
         <li>Se comparan con <code>memcmp</code>: no basta con "parecido", tiene que ser igual.</li>
         <li>Corre con 1, 2 y 3 procesos y en híbrido 2 × 2 (<code>make test-bsp</code>).</li>
         <li>Encontró un error real en el diseño B: una fila del halo sin calcular.</li>
+        <li><b>Desviación conocida:</b> la microescala salta las celdas con X(0) = round(π·C) = 0 en vez de dejarlas en 0, así que una celda con 0 &lt; π &lt; 1/(2C) no vuelve a 0 y sigue contando como infestada. No ocurre en las corridas de rendimiento; en la calibración son hasta 4 celdas, menos del 1 % de las afectadas.</li>
       </ul>
     </div>
   </div>
@@ -477,10 +478,10 @@ informar(&quot;bsp_B_foco_central&quot;,     igual_secuencial(&amp;p, &#x27;B&#x
   <div class="split">
     <div>
       <ul>
-        <li><b>Datos:</b> la grilla 30 × 30 que procesaron los autores (figura 26 del paper), digitalizada: 260 celdas con pinos muertos, más el ruido del paper.</li>
+        <li><b>Datos:</b> la grilla 30 × 30 que armaron los autores a partir de una foto aérea (figura 26 de su artículo), digitalizada: 260 celdas con pinos muertos, más el ruido que ellos consideran.</li>
         <li><b>Método:</b> el mismo problema inverso estocástico del código de los autores (paquete BET): posterior = prior · π<sub>obs</sub>(Q) / π<sub>pred</sub>(Q), con KDE.</li>
         <li><b>Simulaciones:</b> 1000 pares (γ₁, φ) × 50 réplicas, desde un foco pequeño, 70 años. Repartidas entre hebras con <code>schedule(dynamic)</code>: 15 min con 4 hebras, mismo resultado con cualquier número de hebras.</li>
-        <li><b>Resultado, como en el paper:</b> γ₁ no queda determinado; φ sí, <b>dado T = 70 años</b>: 0,57 (celdas afectadas), 0,50 (densidad), 0,42 (complejidad). E[r] compatible con 1.</li>
+        <li><b>Resultado, igual que los autores:</b> γ₁ no queda determinado; φ sí, <b>dado T = 70 años</b>: 0,57 (celdas afectadas), 0,50 (densidad), 0,42 (complejidad). E[r] compatible con 1.</li>
         <li><b>Pero φ depende de la edad supuesta:</b> con las celdas afectadas va de 0,82 (50 años) a 0,49 (80 años); con la complejidad, que mide la forma, sólo de 0,49 a 0,40.</li>
         <li>Speedup 2,36× con 4 hebras. 4 procesos independientes corren 1,60 veces más lento cada uno: el techo de la máquina es ≈ 2,5× y <code>calibrar</code> llega al 94 %.</li>
       </ul>
@@ -492,18 +493,29 @@ informar(&quot;bsp_B_foco_central&quot;,     igual_secuencial(&amp;p, &#x27;B&#x
 <!-- 19. Conclusiones -->
 <section class="slide">
   <h2>Conclusiones</h2>
-  <div class="cols">
+  <div class="cols" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     <div class="card"><h3>Paralelizable con halos</h3>La vecindad local convierte el autómata en un stencil. La inclusión estocástica ensancha el halo en una fila.</div>
     <div class="card"><h3>Determinismo</h3>RNG por contador + doble buffer + gather + sumas en orden fijo: todas las versiones dan lo mismo, y eso hace posible el diseño B.</div>
     <div class="card"><h3>Escala bien</h3>3,55× (OpenMP) y 3,65× (BSP) con 4 núcleos: mucho cómputo local, poca comunicación.</div>
     <div class="card"><h3>El modelo BSP predice</h3>Con L de microsegundos, ahorrar una barrera no paga recalcular el halo: gana A, como predice w + h·G + L.</div>
     <div class="card"><h3>Medir con cuidado</h3>Una base secuencial lenta inflaba el speedup; afinidad, calentamiento, medianas y base común fueron tan importantes como paralelizar.</div>
-    <div class="card"><h3>Calibración</h3>Contra el patrón real, como en el paper: γ₁ libre, φ acotado (depende de la edad supuesta de la infestación).</div>
-    <div class="card"><h3>Trabajo futuro</h3>Imagen original de ScienceBase, la edad como tercer parámetro, reparto de filas por peso y un clúster.</div>
-  </div>
+    <div class="card"><h3>Calibración</h3>Contra el patrón real, igual que los autores: γ₁ libre, φ acotado (depende de la edad supuesta de la infestación).</div>
+    </div>
 </section>
 
 <!-- 20. Referencias -->
+<section class="slide">
+  <h2>Trabajo futuro</h2>
+  <p class="lead" style="max-width:none">Cinco pasos que quedan abiertos: tres sobre el modelo y su calibración, y dos sobre la paralelización.</p>
+  <div class="cols" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="card"><h3>Calibrar con la imagen original</h3>La imagen aérea original está en el repositorio ScienceBase, pero su servidor no respondió, así que calibramos con la figura del artículo, digitalizada. Falta repetirlo con la imagen original.</div>
+    <div class="card"><h3>La edad como tercer parámetro</h3>El valor de φ cambia según cuántos años suponemos que lleva la infestación. Habría que estimar esa edad junto con γ₁ y φ, en vez de fijarla en 70 años.</div>
+    <div class="card"><h3>Comparar la velocidad de expansión</h3>Medir qué tan rápido avanza el frente y compararlo con lo que reportan los autores del modelo original, para ver cuánto cambia por usar la vecindad local.</div>
+    <div class="card"><h3>Repartir las filas por peso</h3>Hoy cada proceso recibe el mismo número de filas. Repartirlas según su carga (celdas infestadas) reduciría la espera en <code>bsp_sync()</code> cuando la plaga está concentrada.</div>
+    <div class="card"><h3>Medir en un clúster</h3>En una sola máquina G y L son muy chicos. En un clúster real la comunicación pesa más, y el diseño B, que ahorra una barrera, podría ganar.</div>
+  </div>
+</section>
+
 <section class="slide">
   <h2>Referencias</h2>
   <ul>
