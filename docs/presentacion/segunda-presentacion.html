@@ -372,62 +372,53 @@ table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-s
   <p style="margin:0;font-size:15px;color:var(--soft)"><b>Desviación conocida:</b> la microescala salta las celdas con X(0) = round(π·C) = 0 en vez de dejarlas en 0, así que una celda con 0 &lt; π &lt; 1/(2C) no vuelve a 0 y sigue contando como infestada. No ocurre en las corridas de rendimiento; en la calibración son hasta 4 celdas, menos del 1 % de las afectadas.</p>
 </section>
 
-<!-- El código -->
+<!-- Pseudocódigo de las reglas -->
 <section class="slide">
-  <h2>El código: microescala con OpenMP y azar por contador</h2>
-  <div class="split" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+  <h2>Pseudocódigo: lo que calcula cada celda en un año</h2>
+  <p class="lead" style="margin:0;max-width:none">Las cuatro etapas de las reglas, en el orden del flujo. El pseudocódigo de la diapositiva 8 dice cómo se reparte el año entre procesos y hebras; éste, qué se calcula en cada celda.</p>
+  <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:0 0 auto;align-items:start">
     <div>
-<pre class="code-g">void microescala(Grilla *P, const Params *p, int anio,
-                 int fila_global0, int i0, int i1)
-{
-    <span class="c">/* static o dynamic, elegido al ejecutar */</span>
-    omp_set_schedule(p-&gt;schedule_dinamico ? omp_sched_dynamic
-                                          : omp_sched_static, 0);
-    #pragma omp parallel for schedule(runtime)
-    for (int i = i0; i &lt; i1; i++) {
-        int fg = fila_global(P, fila_global0, i);
-        if (!dentro_mapa(p, fg))
-            continue;
-        for (int j = 1; j &lt;= P-&gt;cols; j++) {
-            double *x = &amp;P-&gt;v[IDX(P, i, j)];
-            int n0 = (int)lround(*x * p-&gt;C);
-            if (n0 == 0)
-                continue;      <span class="c">/* X(0) = 0: se salta */</span>
-            int64_t celda = (int64_t)fg * p-&gt;cols + (j - 1);
-            <span class="c">/* promedio de M réplicas */</span>
-            *x = (double)replicas(p, nace, cambia, anio, celda, n0)
-                 / ((double)p-&gt;M * p-&gt;C);
-        }
-    }
-}</pre>
-      <p style="font-size:15px;margin:.6em 0 0"><code>src/reglas.c</code> (extracto): las filas se reparten entre hebras. Las celdas con X(0) = 0 se saltan, y de ahí viene el desbalance; por eso el <code>schedule</code> se elige al ejecutar.</p>
+<pre class="pseudo"><span class="c">── microescala ──</span>
+en paralelo, cada celda x:
+    n0 = round(π[x] · C)
+    si n0 = 0: se salta la celda
+    para r = 1 … M:                  <span class="c">▸ réplicas</span>
+        n = n0
+        para k = 1 … N:
+            u = azar(semilla, año, x, r·N+k)  <span class="c">▸ sorteo</span>
+            si u &lt; nace(n):          n = n + 1
+            si no, si u &lt; cambia(n): n = n − 1
+        suma = suma + n
+    π[x] = suma / (M · C)
+<span class="c">    nace(n) = b·n(1 − n/C)/N,  cambia(n) = nace(n) + d·n/N</span>
+
+<span class="c">── inclusión ──</span>
+en paralelo, cada celda x:
+    w    = celdas con π &gt; 0 en V(x)
+    dmax = mayor |π[x] − π[vecina]|
+    I[x] = azar(semilla, año, x, M·N) &lt; w/(1+w)·dmax  <span class="c">▸ sorteo</span></pre>
     </div>
     <div>
-<pre class="code-g"><span class="c">/* Finalizador de SplitMix64 (Steele, Lea y Flood 2014) */</span>
-static inline uint64_t mix(uint64_t z)
-{
-    z += 0x9E3779B97F4A7C15ULL;
-    z = (z ^ (z &gt;&gt; 30)) * 0xBF58476D1CE4E5B9ULL;
-    z = (z ^ (z &gt;&gt; 27)) * 0x94D049BB133111EBULL;
-    return z ^ (z &gt;&gt; 31);
-}
+<pre class="pseudo"><span class="c">── emisión ──</span>
+en paralelo, cada celda x con I[x] = 1 y π[x] &gt; 0:
+    m     = incluidas en V(x), contando x
+    media = promedio de π sobre esas m
+    si π[x] ≥ media:
+        E[x] = γ1 · (π[x] − media)
+        S[x] = γ2 · E[x] / m           <span class="c">▸ a cada incluida</span>
 
-uint64_t rng_base(uint64_t semilla, int anio, int64_t celda)
-{
-    uint64_t h = mix(semilla);
-    h = mix(h ^ (uint64_t)(int64_t)(anio + 1));
-    return mix(h ^ (uint64_t)celda);
-}
-
-double uniforme(uint64_t semilla, int anio,
-                int64_t celda, int64_t flujo)
-{
-    return uniforme_desde(rng_base(semilla, anio, celda),
-                          flujo);
-}</pre>
-      <p style="font-size:15px;margin:.6em 0 0"><code>src/rng.c</code>: cada número al azar es un hash de (semilla, año, celda, flujo). No hay estado compartido entre hebras, y el resultado no depende de cuántas hebras o procesos hay.</p>
+<span class="c">── actualización ──</span>
+en paralelo, cada celda x:
+    llegada = I[x] ? S[x] + S de las 6 vecinas : 0
+    si E[x] &gt; 0:  Pn[x] = π[x] − E[x] + llegada
+    si no, si llegada &gt; 0:
+        Pn[x] = π[x] + llegada
+        si azar(semilla, año, x, M·N+1) ≥ pS(Pn[x]):
+            Pn[x] = 0                  <span class="c">▸ sorteo</span>
+    Pn[x] = min(Pn[x], 1)</pre>
     </div>
   </div>
+  <p style="margin:0;font-size:15px;color:var(--soft)"><b>En el código:</b> cada «en paralelo» es un <code>#pragma omp parallel for</code> sobre las filas, en <code>src/reglas.c</code>, y <code>azar(…)</code> es el hash SplitMix64 de <code>src/rng.c</code>, que da el mismo número para la misma celda, año y flujo, la calcule quien la calcule.</p>
 </section>
 
 <section class="slide">
