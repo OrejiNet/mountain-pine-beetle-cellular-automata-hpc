@@ -46,6 +46,7 @@ datos/              mapas de entrada (.csv)
 resultados/         salidas (sólo se versiona resultados/benchmark, que usa el informe)
 informe/            informe en LaTeX (plantilla USACH/DIINF) y figuras
 docs/               modelo, paralelización, referencias, imágenes, presentación
+  recorrido/        explicación del código pieza por pieza (alto nivel y línea por línea)
 Makefile
 ```
 
