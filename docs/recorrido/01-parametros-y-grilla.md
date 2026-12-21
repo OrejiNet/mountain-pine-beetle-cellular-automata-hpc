@@ -10,10 +10,11 @@ esto queda claro, `reglas.c` y `bsp_sim.c` se leen solos; si no, no hay forma.
 
 # Nivel alto
 
-## Tres palabras que no son sinónimos
+## El vocabulario
 
-Antes que nada, el vocabulario. **`mapa` y `grilla` no son lo mismo**, y el
-código los distingue — tanto que tiene una función llamada `dentro_mapa()`.
+Seis términos que se usan en todo el resto del recorrido. El primer punto
+importante: **`mapa` y `grilla` no son lo mismo**, y el código los distingue —
+tanto que tiene una función llamada `dentro_mapa()`.
 
 **Celda.** Un trozo de bosque de ~1,8 km de lado. Guarda **un número**: la
 densidad de escarabajos, entre 0 y 1. Eso es todo lo que una celda es: un
@@ -23,9 +24,49 @@ densidad de escarabajos, entre 0 y 1. Eso es todo lo que una celda es: un
 sentido físico: 50×50 celdas = 90×90 km de bosque. En el código, "mapa" siempre
 significa esto.
 
-**Grilla.** El arreglo en memoria que contiene al mapa **más el marco** de
-relleno alrededor. Es más grande que el mapa:
-`(filas + 2·halo) × (cols + 2)`.
+**Relleno** (*padding*; es la palabra que usan los comentarios del código, y
+acá también se le dice *marco* cuando se habla de su forma). Las celdas que
+rodean al mapa. **No son bosque**: existen sólo para que las reglas no tengan
+que preguntar "¿me salí del borde?" en cada acceso. Son `halo` filas arriba y
+abajo, y siempre **una** columna a cada lado.
+
+**Halo.** Las filas del relleno, y también el nombre del campo que dice cuántas
+son (`grilla.h:24`). Se llaman así porque cuando el mapa se reparte en franjas
+entre varios procesadores, cada uno guarda en esas filas **una copia de las
+filas del procesador de al lado**: las necesita para poder calcular sus propias
+filas del borde, que miran a vecinas que no le pertenecen. Con un solo
+procesador el halo existe igual, pero queda en ceros y hace de frontera. Cuántas
+filas hacen falta depende del diseño BSP, y eso se ve en la pieza 5.
+
+**El halo es sólo filas.** Las columnas de relleno son siempre una a cada lado,
+y el código nunca las llama halo: el `+2` de `ancho = cols + 2` está escrito a
+mano y no cambia nunca, mientras que `halo` es un campo variable que vale 1, 2
+o 3. La razón es que **el reparto entre procesadores es unidimensional**,
+franjas de filas — por eso existe `reparto_filas()` y no hay ninguna
+`reparto_columnas()`. Una columna nunca queda partida entre dos procesadores,
+así que las columnas de relleno nunca traen datos de nadie: sólo hacen de
+frontera, y con una basta porque la vecindad hexagonal alcanza una sola celda
+hacia los lados. Las filas hacen los dos trabajos, y por eso son las que varían.
+
+> Ojo con el vocabulario: en la literatura de *stencils*, "halo" o *ghost
+> cells* es todo el anillo de celdas prestadas, por los cuatro lados. Acá la
+> palabra se angostó a las filas porque sólo las filas se prestan.
+
+Una consecuencia concreta: **el número de procesadores lo limitan las filas, no
+las celdas.** Cada procesador necesita al menos `halo` filas propias, y por eso
+`bsp_sim.c:244` aborta cuando no alcanza. Con 30 filas y el diseño B no se
+pueden pasar de 10 procesadores, por muchas columnas que tenga el mapa.
+
+**Grilla.** El arreglo en memoria: el mapa **más** el relleno. Es más grande
+que el mapa, `(filas + 2·halo) × (cols + 2)` celdas.
+
+**Procesador.** En BSP (el modelo de paralelismo del curso, pieza 6) un
+procesador es **un proceso del programa, no un núcleo físico**. En este
+proyecto todos los procesos corren en la misma máquina, así que conviene no
+confundirlos: cuatro procesadores BSP con dos hebras cada uno son ocho núcleos
+ocupados. Una **hebra** (*thread*) es cada una de las ramas en que se parte un
+bucle **dentro de un mismo proceso**, para que varias filas del mapa se
+calculen a la vez; las hebras comparten la memoria, los procesadores no.
 
 ```
    GRILLA  = lo que pide calloc, 54 × 52 celdas
@@ -43,8 +84,8 @@ relleno alrededor. Es más grande que el mapa:
    └──────────────────────────────────────┘
 ```
 
-El marco existe sólo para que las reglas no tengan que preguntar "¿me salí del
-borde?". **No es bosque.** Por eso [`src/reglas.c:19`](../../src/reglas.c) tiene:
+La distinción entre mapa y relleno no es sólo de vocabulario: el código la
+consulta todo el tiempo. Por eso [`src/reglas.c:19`](../../src/reglas.c) tiene:
 
 ```c
 static inline int dentro_mapa(const Params *p, int fg)
@@ -59,10 +100,10 @@ sentido en todas partes: `grilla.h:23` dice "columnas **del mapa** (sin contar
 relleno)", `hexgrid.h:6` "la paridad de la columna **del mapa**", `patron.h:4`
 "celdas **del mapa** con densidad > 0".
 
-### "Un mapa de números" no es una metáfora
+### El mapa existe como archivo
 
-En este proyecto es literal: el mapa **es un archivo que se puede abrir**. Este
-es un pedazo de [`datos/fig26_observado.csv`](../../datos/fig26_observado.csv),
+El mapa no es una abstracción: **se puede abrir y leer**. Este es un pedazo de
+[`datos/fig26_observado.csv`](../../datos/fig26_observado.csv),
 la infestación real digitalizada de la figura 26 del paper (filas 14–18,
 columnas 10–17):
 
@@ -95,10 +136,40 @@ propiedades: que recorrerlo sea rápido, que el borde no obligue a poner `if` en
 todas partes, y que se pueda partir en franjas para repartirlo entre
 procesadores. Eso es `grilla.h`.
 
-**2. ¿Con qué números se calcula?** El modelo tiene doce constantes y cuatro
-interruptores. Si cada función los recibiera sueltos, las firmas serían
-ilegibles y cualquiera podría pasar una combinación imposible. Eso es
-`params.h`.
+**2. ¿Con qué números se calcula?** `Params` tiene **17 campos**: doce números
+del modelo, cuatro interruptores y la semilla. Si cada función los recibiera
+sueltos, las firmas serían ilegibles y cualquiera podría pasar una combinación
+imposible. Eso es `params.h`.
+
+### Qué es un "interruptor"
+
+Un **interruptor** es un campo que no es una cantidad sino una **decisión**:
+sólo vale 0 o 1 y elige entre dos comportamientos. En código se llama
+*bandera* o *flag*; acá son `int` que valen 0 o 1 y el código los lee con
+`if (p->inclusion)`.
+
+La diferencia con una constante es práctica, no de tipo: cambiar `gamma1` mueve
+un número dentro de la misma fórmula, y el programa hace exactamente lo mismo
+de antes con otro resultado. Cambiar `inclusion` hace que **una regla entera se
+ejecute o no**, y hasta cambia cuánta memoria se reserva, porque el ancho del
+halo depende de ella.
+
+El inventario completo, entonces:
+
+| Grupo | Cuántos | Cuáles |
+|---|---|---|
+| Tamaño y tiempo | 3 | `filas`, `cols`, `anios` |
+| Regla 1 (microescala) | 5 | `b`, `d`, `C`, `N`, `M` |
+| Reglas 2 y 3 (dispersión) | 4 | `gamma1`, `gamma2`, `phi`, `rho` |
+| **Interruptores** | **4** | `inclusion`, `supervivencia_paper`, `schedule_dinamico`, `ps_saturado` |
+| Semilla | 1 | `semilla` |
+
+Dos nombres de la tabla que conviene fijar desde ya. La **microescala** es la
+regla 1: el nacimiento y la muerte de escarabajos *dentro* de una celda, sin
+mirar a las vecinas. La **dispersión** son las reglas 2 y 3: los escarabajos
+salen de su celda y llegan a las de al lado. Las tres reglas se ven en detalle
+en la pieza 4; acá sólo importa que cada grupo de parámetros pertenece a una de
+las dos.
 
 ## Las tres ideas que hay que retener
 
@@ -169,9 +240,11 @@ se cumple.
  9  #include <stdint.h>
 ```
 
-Entra sólo por `uint64_t` de la línea 36. El RNG necesita 64 bits exactos, no
-"un entero grande": el hash de SplitMix64 depende de que el desbordamiento sea
-módulo $2^{64}$, y eso `uint64_t` lo garantiza y `unsigned long` no.
+Entra sólo por `uint64_t` de la línea 36. El **RNG** (*random number generator*,
+el generador de números al azar del proyecto, pieza 3) necesita 64 bits
+exactos, no "un entero grande": el hash que usa —**SplitMix64**— depende de que
+el desbordamiento sea módulo $2^{64}$, y eso `uint64_t` lo garantiza y
+`unsigned long` no, porque su tamaño cambia según el sistema.
 
 ```c
 11  typedef struct {
@@ -219,14 +292,23 @@ colonizada sobrevive.
 34      int ps_saturado;
 ```
 
-Los cuatro interruptores, y vale entender por qué están:
+Los cuatro interruptores. Son `int` y no un `bool` de `<stdbool.h>` por dos
+razones: `Params` se inicializa con el macro `PARAMS_POR_DEFECTO`, donde un
+`int` se escribe `= 1` sin incluir nada; y `io.c` los imprime al JSON del
+resumen con `%d`, así que quedan como `1` y `0` en el archivo de resultados.
+Ninguno se usa como número: siempre aparecen en un `if`.
+
+Vale entender por qué está cada uno:
 
 - `inclusion` y `supervivencia_paper` permiten correr el modelo del paper o la
   variante propia **con el mismo binario**, que es lo que hace posible
   comparar.
 - `schedule_dinamico` es puramente de rendimiento: cambia `static` por
-  `dynamic` en el `for` de OpenMP, y de ahí sale el 43 % de mejora que reporta
-  el informe en el caso desbalanceado.
+  `dynamic` en el `for` de **OpenMP** —el mecanismo con el que el compilador
+  reparte un bucle entre hebras— y de ahí sale el 43 % de mejora que reporta el
+  informe en el caso desbalanceado. `static` parte las filas en trozos iguales
+  de antemano; `dynamic` las va entregando a medida que cada hebra se
+  desocupa.
 - `ps_saturado` es una excepción de validación que sólo usa la calibración.
 
 ```c
@@ -386,6 +468,12 @@ La línea más usada del proyecto. Tres cosas:
 
 Cuatro operaciones y ninguna más: no hay *getters* ni *setters*, se accede con
 `IDX` directo.
+
+El **doble buffer** que aparece en `grilla_intercambiar` es la técnica de tener
+**dos copias del mapa**: se lee de la del año $t$ y se escribe en la del año
+$t+1$, y al terminar el año se cambian los papeles. Sin eso, una celda podría
+leer a una vecina que ya fue actualizada y el resultado dependería del orden en
+que se recorren las celdas.
 
 > **Dato para la presentación:** `grilla_copiar` no la llama nadie. Quedó del
 > esqueleto; el doble buffer se resolvió intercambiando punteros, así que nunca
