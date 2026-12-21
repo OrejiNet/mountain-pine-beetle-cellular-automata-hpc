@@ -129,6 +129,12 @@ a{color:var(--peach)}
 .sync b{color:#7ac8ff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:clamp(13px,.9vw,15px)}
 .pseudo{font-size:clamp(13px,1.05vw,19px);line-height:1.5;margin:.3em 0 0}
 .code-g{font-size:clamp(13px,1vw,18.5px);line-height:1.45;margin:0}
+.rend{font-size:14.5px;margin:0}
+.rend th,.rend td{padding:5px 8px}
+.rend th.n{text-align:right}
+.rend tr.base td{color:var(--soft)}
+.rend td b{color:var(--peach)}
+.nota{font-size:13px;line-height:1.4;color:var(--soft);margin:.2em 0 0}
 .fit{display:flex;flex-direction:column;gap:clamp(14px,2vw,26px);flex:1 0 auto;min-height:0;transform-origin:top left}
 .tb,.sync{transition:border-color .3s,background .3s,box-shadow .3s}
 .tb.act{border-color:var(--coral);background:#3a2140;box-shadow:0 0 0 2px rgba(255,122,107,.35)}
@@ -509,13 +515,26 @@ en paralelo, cada celda x:
   <h2>Escalamiento fuerte: casi lineal hasta 4 núcleos</h2>
   <div class="split">
     <div>
-      <div class="stats"><span><strong>6,58 s</strong>secuencial</span><span><strong>3,55×</strong>OpenMP, 4 hebras</span><span><strong>3,65×</strong>BSP, 4 procesos</span></div>
-      <ul>
-        <li><b>Procesos o hebras rinden igual:</b> las tres combinaciones híbridas de 4 núcleos (4×1, 2×2, 1×4) dan 3,58, 3,73 y 3,57, diferencias menores que la variación entre corridas (±10 %).</li>
-        <li>El trabajo es local (2000 pasos estocásticos por celda y año) y la comunicación casi no pesa.</li>
-        <li>La eficiencia baja algo con 4 núcleos, probablemente porque con todos activos el procesador baja su frecuencia (turbo).</li>
-        <li>Con 8 hebras (hyperthreading) llega a 5,39×, pero siguen siendo 4 núcleos.</li>
-        <li>En WSL2 una misma corrida varía ±10 % (5,73–7,04 s): todos los speedups usan una base común y diferencias menores no son significativas.</li>
+      <p class="nota" style="margin:0 0 .3em">Grilla 256 × 256, 10 años, bosque ocupado entero; mediana de 5 corridas. <b style="color:var(--ink)">Speedup</b> (aceleración) = tiempo secuencial / tiempo; <b style="color:var(--ink)">eficiencia</b> = speedup / núcleos.</p>
+      <table class="rend">
+        <thead><tr><th>Versión</th><th class="n">Procesos × hebras</th><th class="n">Tiempo</th><th class="n">Speedup</th><th class="n">Eficiencia</th></tr></thead>
+        <tbody>
+          <tr class="base"><td>Secuencial (OpenMP, 1 hebra)</td><td class="n">1 × 1</td><td class="n">6,58 s</td><td class="n">1,00×</td><td class="n">1,00</td></tr>
+          <tr><td>OpenMP</td><td class="n">1 × 2</td><td class="n">3,52 s</td><td class="n">1,87×</td><td class="n">0,93</td></tr>
+          <tr><td>OpenMP</td><td class="n">1 × 4</td><td class="n">1,85 s</td><td class="n"><b>3,55×</b></td><td class="n">0,89</td></tr>
+          <tr><td>OpenMP, hyperthreading</td><td class="n">1 × 8</td><td class="n">1,22 s</td><td class="n">5,39×</td><td class="n">0,67 *</td></tr>
+          <tr><td>BSP, diseño A</td><td class="n">1 × 1</td><td class="n">5,85 s</td><td class="n">1,12×</td><td class="n">1,12 †</td></tr>
+          <tr><td>BSP, diseño A</td><td class="n">2 × 1</td><td class="n">3,10 s</td><td class="n">2,12×</td><td class="n">1,06 †</td></tr>
+          <tr><td>BSP, diseño A</td><td class="n">4 × 1</td><td class="n">1,80 s</td><td class="n"><b>3,65×</b></td><td class="n">0,91</td></tr>
+          <tr><td>Híbrido, diseño A</td><td class="n">4 × 1</td><td class="n">1,84 s</td><td class="n">3,58×</td><td class="n">0,89</td></tr>
+          <tr><td>Híbrido, diseño A</td><td class="n">2 × 2</td><td class="n">1,76 s</td><td class="n"><b>3,73×</b></td><td class="n">0,93</td></tr>
+          <tr><td>Híbrido, diseño A</td><td class="n">1 × 4</td><td class="n">1,84 s</td><td class="n">3,57×</td><td class="n">0,89</td></tr>
+        </tbody>
+      </table>
+      <p class="nota">* 8 hebras en 4 núcleos físicos (hyperthreading); la eficiencia se calcula sobre 8. † Pasa de 1 por la variación entre corridas (±10 %; la base secuencial fue de 5,73 a 7,04 s): BSP con 1 proceso ejecuta el mismo código que la versión secuencial.</p>
+      <ul style="margin-top:.4em">
+        <li><b>Procesos o hebras rinden igual:</b> con 4 núcleos, 4 × 1, 2 × 2 y 1 × 4 difieren menos que la variación entre corridas.</li>
+        <li><b>La eficiencia baja con 4 núcleos</b> aunque casi no hay comunicación: con todos activos, el procesador baja su frecuencia (turbo).</li>
         <li><b>Base honesta:</b> al principio dos hebras en un mismo núcleo rendían el doble que una, señal de que el secuencial no aprovechaba el núcleo. Reescribimos la microescala (mismo resultado bit a bit) y el secuencial bajó a la mitad; sin eso, los speedups habrían salido superlineales.</li>
       </ul>
     </div>
@@ -1244,7 +1263,9 @@ bichos(document.getElementById('cv-bichos-bosque'), 2, {x0:0.06, x1:0.58, y0:0.5
       fit.style.width = (100/lo) + '%'; fit.style.height = (avail/lo) + 'px'; fit.style.transform = 'scale(' + lo + ')';
     }
   };
-  let espera; addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(encajar, 150); });
+  let espera; const reencajar = () => { clearTimeout(espera); espera = setTimeout(encajar, 150); };
+  addEventListener('resize', reencajar);
+  new ResizeObserver(reencajar).observe(deck);   // también si cambia el tamaño sin evento resize (pantalla completa, zoom)
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(encajar);
   encajar();
 }
