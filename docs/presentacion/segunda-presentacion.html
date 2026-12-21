@@ -123,6 +123,7 @@ a{color:var(--peach)}
 .tb{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .tb h3{font-size:clamp(17px,1.3vw,21px)}
 .tb small{color:var(--soft);font-size:clamp(14px,1vw,16.5px);line-height:1.4}
+.azar{display:inline-block;font:600 12px "Nunito Sans",sans-serif;color:#2a0f1a;background:var(--coral);border-radius:999px;padding:1px 9px;margin-left:8px;vertical-align:3px;letter-spacing:0}
 .omp{align-self:flex-start;font:600 12.5px ui-monospace,Menlo,Consolas,monospace;color:#2a0f1a;background:var(--peach);border-radius:6px;padding:2px 7px;white-space:nowrap}
 .sync{flex:0 0 auto;width:clamp(118px,8.5vw,150px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;border-left:4px solid #7ac8ff;border-right:4px solid #7ac8ff;border-radius:6px;background:rgba(122,200,255,.10);padding:8px 8px;font-size:clamp(13.5px,.95vw,15.5px);line-height:1.35}
 .sync b{color:#7ac8ff;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:clamp(13px,.9vw,15px)}
@@ -203,9 +204,9 @@ table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-s
   <h2>Las reglas del autómata</h2>
   <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
     <div style="display:flex;flex-direction:column;gap:10px;min-width:0;font-size:15px">
-      <p class="lead" style="margin:0">Cada año se aplican tres reglas, en orden, en dos escalas:</p>
+      <p class="lead" style="margin:0;max-width:none">Cada año se aplican tres reglas, en orden, en dos escalas. El autómata es <b>estocástico</b>: en cada regla hay un sorteo al azar, así que cada corrida es un futuro posible.</p>
       <div class="grp">Microescala <small>dentro de cada celda, sin mirar a las vecinas · en el costo BSP, w<sub>micro</sub></small></div>
-      <div class="card"><h3>Regla 1 · crecer</h3>Nacimientos y muertes al azar, en tres pasos:
+      <div class="card"><h3>Regla 1 · crecer <span class="azar">sorteo: nace o muere</span></h3>Nacimientos y muertes al azar, en tres pasos:
         <ol style="margin:.35em 0 .3em;padding-left:1.3em">
           <li>La densidad se pasa a escarabajos: π = 0,30 → <b>30</b> (de un máximo de C = 100).</li>
           <li>El año se divide en <b>N = 100 pasos</b>; en cada uno, un sorteo decide si nace uno, muere uno o nada.</li>
@@ -213,8 +214,8 @@ table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-s
         </ol>
         20 × 100 = <b>2.000 sorteos por celda y año</b>: lo más caro del cómputo.</div>
       <div class="grp">Dispersión <small>entre celdas vecinas · en el costo BSP, w<sub>disp</sub></small></div>
-      <div class="card"><h3>Regla 2 · participar y emitir</h3>Cada celda participa con <b>p<sub>I</sub> = w/(1+w) · d<sub>máx</sub></b> (al azar), con w las celdas con escarabajos en su vecindad y d<sub>máx</sub> su mayor diferencia de densidad con una vecina. Si participa y está sobre el promedio <span style="text-decoration:overline">π</span> de las que participan en su vecindad, emite <b>e = γ₁(π − <span style="text-decoration:overline">π</span>)</b>.</div>
-      <div class="card"><h3>Regla 3 · llegar y sobrevivir</h3>Cada emisora entrega <b>γ₂·e/m</b> a las m que participan en su vecindad. La que emitió queda en π − e + llegada. La que no emitió sobrevive con <b>p<sub>S</sub> = φ + ρ(4/π)·arctan(π + llegada)</b>; si no, queda en 0.</div>
+      <div class="card"><h3>Regla 2 · participar y emitir <span class="azar">sorteo: participa</span></h3>Cada celda participa con <b>p<sub>I</sub> = w/(1+w) · d<sub>máx</sub></b> (al azar), con w las celdas con escarabajos en su vecindad y d<sub>máx</sub> su mayor diferencia de densidad con una vecina. Si participa y está sobre el promedio <span style="text-decoration:overline">π</span> de las que participan en su vecindad, emite <b>e = γ₁(π − <span style="text-decoration:overline">π</span>)</b>.</div>
+      <div class="card"><h3>Regla 3 · llegar y sobrevivir <span class="azar">sorteo: sobrevive</span></h3>Cada emisora entrega <b>γ₂·e/m</b> a las m que participan en su vecindad. La que emitió queda en π − e + llegada. La que no emitió y recibe sortea si sobrevive, con probabilidad <b>p<sub>S</sub> = φ + ρ(4/π)·arctan(π + llegada)</b>: si gana, queda en π + llegada; si pierde, queda en 0.</div>
       <p style="font-size:14px;color:var(--soft);margin:0">Modelo original: Liu &amp; Estep (2025), con sus parámetros. Nuestro único cambio: el promedio de la regla 2 usa la celda y sus 6 vecinas, en vez de toda la mancha de celdas infestadas cercanas (que puede cruzar el mapa), para poder paralelizar con halos.</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
@@ -231,11 +232,11 @@ table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-s
     <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
       <div class="eq" style="align-self:flex-start">π<sub>ij</sub>(t+1) = f( π<sub>ij</sub>(t), V<sub>ij</sub>(t) )</div>
       <p style="color:var(--soft);margin:0"><b>π<sub>ij</sub>(t)</b> es la densidad de la celda · <b>V<sub>ij</sub>(t)</b> son sus 6 vecinas en ese mismo año · <b>π(t)</b> sin índices es el mapa entero.</p>
-      <p class="lead" style="margin:0">Un <b>stencil</b> es un cálculo en que el valor nuevo de cada celda sale de <b>la misma fórmula f</b>, aplicada a la celda y a <b>un conjunto fijo de vecinas cercanas</b>, todas <b>del paso anterior</b>. Aquí, π<sub>ij</sub>(t+1) se calcula sólo con π<sub>ij</sub>(t) y sus 6 vecinas en el año t: nunca con celdas lejanas ni con valores del año t+1. Por eso todas las celdas se pueden calcular a la vez, si se respetan cuatro cosas:</p>
+      <p class="lead" style="margin:0;max-width:none">Un <b>stencil</b> es un cálculo en que el valor nuevo de cada celda sale de <b>la misma fórmula f</b>, aplicada a la celda y a <b>un conjunto fijo de vecinas cercanas</b>, todas <b>del paso anterior</b>. Aquí, π<sub>ij</sub>(t+1) se calcula sólo con π<sub>ij</sub>(t) y sus 6 vecinas en el año t: nunca con celdas lejanas ni con valores del año t+1. Por eso todas las celdas se pueden calcular a la vez, si se respetan cuatro cosas:</p>
       <div class="cols" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:15px">
         <div class="card"><h3>Doble buffer</h3>Se guardan dos copias del mapa: se lee de π(t) y se escribe en π(t+1), y al final del año se intercambian. Si no, una celda lee a una vecina ya actualizada y hay una condición de carrera.</div>
         <div class="card"><h3>Gather, no scatter</h3>Cada celda suma lo que le llega en vez de "empujar" a sus vecinas. Así cada hilo escribe sólo en sus celdas y no hacen falta candados.</div>
-        <div class="card"><h3>Azar reproducible</h3>Un generador de números aleatorios (RNG) por contador: hash(semilla, año, celda, flujo). El resultado no depende de cuántas hebras o procesadores hay, y se puede verificar contra la versión secuencial.</div>
+        <div class="card"><h3>Azar reproducible</h3>Con un generador compartido, los números que recibe cada celda dependerían de qué hebra los pide primero, y el resultado cambiaría con el número de hebras. Por eso el generador de números aleatorios (RNG) es <b>por contador</b>: cada número es un hash(semilla, año, celda, flujo), y la misma celda recibe siempre los mismos, la calcule quien la calcule.</div>
         <div class="card"><h3>Relleno (halo)</h3>Cada bloque tiene filas y columnas extra: en el borde del mapa son la frontera absorbente y entre procesadores son el halo (1 a 3 filas según el diseño).</div>
       </div>
     </div>

@@ -291,7 +291,11 @@ OpenMP es ese programa con varias hebras, y la versión BSP reparte el mapa entr
     \emph{empujar} su emisión hacia ellas. Cada hebra escribe sólo sus celdas: no hay \emph{condiciones de
     carrera} (dos hebras escribiendo el mismo dato a la vez, con un resultado que depende de cuál llega
     primero) ni hacen falta \emph{candados} (mecanismos que dejan pasar a una sola hebra a la vez).
-  \item \textbf{Números aleatorios por contador.} Cada número sale de aplicar un \emph{hash} ---una función
+  \item \textbf{Números aleatorios por contador.} El modelo sortea en las tres reglas, así que el azar no puede
+    depender de quién calcula cada celda: con un generador compartido (como \texttt{rand()}), los números que
+    recibe cada celda dependerían de qué hebra los pide primero, el resultado cambiaría con el número de hebras y
+    de procesos, y no se podría comparar con la versión secuencial. Por eso cada número sale de aplicar un
+    \emph{hash} ---una función
     que convierte una entrada en un número de apariencia aleatoria, siempre el mismo para la misma
     entrada--- (SplitMix64~\cite{steele2014}, en la línea de~\cite{salmon2011}) a (semilla, año, celda
     global, flujo), donde el \emph{flujo} distingue los distintos números que necesita una misma celda en un
