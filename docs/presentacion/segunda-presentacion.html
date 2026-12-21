@@ -200,22 +200,82 @@ table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-s
   </div>
 </section>
 
+<!-- Regla 1 -->
 <section class="slide">
-  <h2>Las reglas del autómata</h2>
+  <h2>Regla 1 · microescala: crecer dentro de la celda <span class="azar">sorteo: nace o muere</span></h2>
+  <div class="split">
+    <div class="pasos">
+      <p style="margin:0">El autómata es <b>estocástico</b>: en cada regla hay un sorteo al azar. En ésta, durante el año nacen y mueren escarabajos dentro de cada celda, <b>sin mirar a las vecinas</b>.</p>
+      <div class="paso"><span class="pn">1</span><div><b>Pasar de densidad a escarabajos:</b> X(0) = round(π · C).<br><b style="color:var(--ink);font-weight:600">C</b> es la <b>capacidad de carga</b>: el máximo de escarabajos que sostiene la celda (C = 100).<br><span class="ej">Ej.: π = 0,3 → 30 escarabajos.</span></div></div>
+      <div class="paso"><span class="pn">2</span><div><b>Dividir el año en N = 100 pasos.</b> En cada uno, un sorteo decide si nace uno, muere uno o no pasa nada:
+        <div class="eq" style="margin:.4em 0;font-size:18px">nace: <i>b</i>·<i>n</i>·(1 − <i>n</i>/<i>C</i>) / <i>N</i> &nbsp;&nbsp; muere: <i>d</i>·<i>n</i> / <i>N</i></div>
+        <span class="ej">Con 30 escarabajos: nace 21 %, muere 6 %, nada 73 %.</span></div></div>
+      <div class="paso"><span class="pn">3</span><div><b>Repetir M = 20 veces y promediar</b>, porque es al azar. El promedio dividido por C es la nueva densidad π. Son 2.000 sorteos por celda y año: lo más caro del cómputo.</div></div>
+      <p style="margin:0;color:var(--soft);font-size:15px">Una celda vacía (π = 0) no crece sola: sólo se coloniza por la regla 3. Una infestada sube hasta unos 80 escarabajos y ahí se queda: con 80, nacer (16 %) y morir (16 %) son igual de probables.</p>
+    </div>
+    <div class="fig"><canvas id="cv-micro"></canvas>
+      <button id="b-micro" type="button" style="position:absolute;top:10px;right:10px;min-height:36px">Simular otra vez</button>
+      <div class="cap">Coral: las 20 réplicas de una celda con π = 0,1, durante 10 años. Gris: una celda vacía.</div></div>
+  </div>
+</section>
+
+<!-- Regla 2 -->
+<section class="slide">
+  <h2>Regla 2 · dispersión: participar y emitir <span class="azar">sorteo: participa</span></h2>
+  <div class="split">
+    <div>
+      <p style="margin-top:0">Primero se sortea si la celda <b>participa</b> este año. Si participa y está sobre el promedio de las que participan en su vecindad, <b>emite</b> parte de su exceso: es la presión por hacinamiento, se van de donde hay más hacia donde hay menos.</p>
+      <div class="eq">p<sub>I</sub> = <i>w</i> / (1 + <i>w</i>) · d<sub>máx</sub></div>
+      <p style="margin:.2em 0 .5em;font-size:15px;color:var(--soft)"><i>w</i>: celdas con escarabajos en la vecindad, contando la propia · d<sub>máx</sub>: mayor diferencia de densidad con una vecina. La que no participa no emite ni recibe.</p>
+      <div class="eq"><i>e</i> = γ₁ · (π − <span style="text-decoration:overline">π</span>) &nbsp;si π ≥ <span style="text-decoration:overline">π</span></div>
+      <p style="margin:.2em 0 .5em;font-size:15px;color:var(--soft)"><span style="text-decoration:overline">π</span>: promedio de las que participan en la vecindad, contando la propia.</p>
+      <div class="card casc" id="casc">
+        <div class="casc-h"><h3>El ejemplo, contado en escarabajos (C = 100)</h3><button id="casc-b" type="button">Ver de nuevo</button></div>
+        <div class="cbar" aria-hidden="true">
+          <i class="cb-cel"></i><i class="cb-exc"></i><i class="cb-emi"></i><span class="cb-prom"></span>
+          <em class="cl-0">0</em><em class="cl-36">36</em><em class="cl-47">47</em><em class="cl-90">90</em>
+        </div>
+        <ol class="clist">
+          <li data-k="1">Tu celda tiene <b>90</b> escarabajos (π = 0,9) y el sorteo dice que participa.</li>
+          <li data-k="2">Promedio de las que participan (en el ejemplo, las 7): <b>36</b>.</li>
+          <li data-k="3">Exceso: 90 − 36 = <b>54</b> por sobre el promedio.</li>
+          <li data-k="4">Emigra el 80 % del exceso: 0,8 × 54 ≈ <b class="emi">43</b>.</li>
+          <li data-k="5">Quedan en la celda: 90 − 43 = <b>47</b>.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="fig"><svg id="sv-emision" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid meet" aria-label="Ejemplo numérico de la regla 2"></svg></div>
+  </div>
+</section>
+
+<!-- Regla 3 -->
+<section class="slide">
+  <h2>Regla 3 · dispersión: llegar y sobrevivir <span class="azar">sorteo: sobrevive</span></h2>
+  <div class="split">
+    <div class="pasos" id="r3-pasos">
+      <p style="margin:0">Lo que emitió cada celda llega a su vecindad. Seguimos el ejemplo: <b>tu celda emitió 43</b> escarabajos.</p>
+      <div class="paso" data-k="1"><span class="pn">1</span><div><b>Repartir entre las que participan:</b> en el ejemplo son las 7, así que 43 / 7 ≈ <b>6</b> para cada una (sus 6 vecinas y ella misma).</div></div>
+      <div class="paso" data-k="2"><span class="pn">2</span><div><b>El viaje:</b> llega el 80 % (γ₂ = 0,8), unos <b>5</b> a cada una. Se pierden 8.</div></div>
+      <div class="paso" data-k="3"><span class="pn">3</span><div><b>La que no emitió y recibe sortea si sobrevive</b>, con <span style="white-space:nowrap">p<sub>S</sub> = φ + ρ·(4/π)·arctan(π + llegada)</span>. Si pierde, queda en 0.<br><span class="ej">La vecina vacía recibe 5: 35 %. La que tiene 20 recibe 5: 44 %.</span></div></div>
+      <div class="paso" data-k="4"><span class="pn">4</span><div><b>La que emitió no sortea:</b> π nuevo = π − e + llegada.<br><span class="ej">Tu celda: 90 − 43 + 5 = 52, más lo que le manden sus vecinas.</span></div></div>
+      <p style="margin:0;color:var(--soft);font-size:15px">Cada celda <b>suma lo que le llega</b> (gather): su propia parte más la de cada vecina que emitió. Si pasa de 1, queda en 1.</p>
+    </div>
+    <div class="fig" id="r3-fig"><svg id="sv-llegada" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet" aria-label="Reparto de los 43 escarabajos emitidos"></svg>
+      <button id="r3-b" type="button" style="position:absolute;top:10px;right:10px;min-height:36px">Ver de nuevo</button>
+      <div class="cap" id="r3-cap">Tu celda (borde blanco) emitió 43 escarabajos.</div></div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Las tres reglas juntas: el autómata funcionando</h2>
   <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
     <div style="display:flex;flex-direction:column;gap:10px;min-width:0;font-size:15px">
-      <p class="lead" style="margin:0;max-width:none">Cada año se aplican tres reglas, en orden, en dos escalas. El autómata es <b>estocástico</b>: en cada regla hay un sorteo al azar, así que cada corrida es un futuro posible.</p>
+      <p class="lead" style="margin:0;max-width:none">Cada año, las tres reglas en orden y en dos escalas. Como cada una sortea, cada corrida es un futuro posible.</p>
       <div class="grp">Microescala <small>dentro de cada celda, sin mirar a las vecinas · en el costo BSP, w<sub>micro</sub></small></div>
-      <div class="card"><h3>Regla 1 · crecer <span class="azar">sorteo: nace o muere</span></h3>Nacimientos y muertes al azar, en tres pasos:
-        <ol style="margin:.35em 0 .3em;padding-left:1.3em">
-          <li>La densidad se pasa a escarabajos: π = 0,30 → <b>30</b> (de un máximo de C = 100).</li>
-          <li>El año se divide en <b>N = 100 pasos</b>; en cada uno, un sorteo decide si nace uno, muere uno o nada.</li>
-          <li>Como es al azar, ese año se simula <b>M = 20 veces</b> por separado (las réplicas) y se promedia. En este ejemplo terminaron entre 37 y 57, con promedio 47,2: la nueva densidad es <b>π = 0,472</b>.</li>
-        </ol>
-        20 × 100 = <b>2.000 sorteos por celda y año</b>: lo más caro del cómputo.</div>
+      <div class="card"><h3>Regla 1 · crecer <span class="azar">sorteo: nace o muere</span></h3>Nacen y mueren al azar dentro de la celda: 20 réplicas de 100 pasos, promediadas.</div>
       <div class="grp">Dispersión <small>entre celdas vecinas · en el costo BSP, w<sub>disp</sub></small></div>
-      <div class="card"><h3>Regla 2 · participar y emitir <span class="azar">sorteo: participa</span></h3>Cada celda participa con <b>p<sub>I</sub> = w/(1+w) · d<sub>máx</sub></b> (al azar), con w las celdas con escarabajos en su vecindad y d<sub>máx</sub> su mayor diferencia de densidad con una vecina. Si participa y está sobre el promedio <span style="text-decoration:overline">π</span> de las que participan en su vecindad, emite <b>e = γ₁(π − <span style="text-decoration:overline">π</span>)</b>.</div>
-      <div class="card"><h3>Regla 3 · llegar y sobrevivir <span class="azar">sorteo: sobrevive</span></h3>Cada emisora entrega <b>γ₂·e/m</b> a las m que participan en su vecindad. La que emitió queda en π − e + llegada. La que no emitió y recibe sortea si sobrevive, con probabilidad <b>p<sub>S</sub> = φ + ρ(4/π)·arctan(π + llegada)</b>: si gana, queda en π + llegada; si pierde, queda en 0.</div>
+      <div class="card"><h3>Regla 2 · participar y emitir <span class="azar">sorteo: participa</span></h3>Sortea si participa (p<sub>I</sub>); si está sobre el promedio de las que participan, emite γ₁(π − <span style="text-decoration:overline">π</span>).</div>
+      <div class="card"><h3>Regla 3 · llegar y sobrevivir <span class="azar">sorteo: sobrevive</span></h3>Lo emitido se reparte entre las que participan y llega el 80 %; la que no emitió sortea si sobrevive (p<sub>S</sub>).</div>
       <p style="font-size:14px;color:var(--soft);margin:0">Modelo original: Liu &amp; Estep (2025), con sus parámetros. Nuestro único cambio: el promedio de la regla 2 usa la celda y sus 6 vecinas, en vez de toda la mancha de celdas infestadas cercanas (que puede cruzar el mapa), para poder paralelizar con halos.</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
@@ -375,7 +435,7 @@ table.tests caption{caption-side:bottom;text-align:left;color:var(--soft);font-s
 <!-- Pseudocódigo de las reglas -->
 <section class="slide">
   <h2>Pseudocódigo: lo que calcula cada celda en un año</h2>
-  <p class="lead" style="margin:0;max-width:none">Las cuatro etapas de las reglas, en el orden del flujo. El pseudocódigo de la diapositiva 8 dice cómo se reparte el año entre procesos y hebras; éste, qué se calcula en cada celda.</p>
+  <p class="lead" style="margin:0;max-width:none">Las cuatro etapas de las reglas, en el orden del flujo. El pseudocódigo de «un año en BSP + OpenMP» dice cómo se reparte el año entre procesos y hebras; éste, qué se calcula en cada celda.</p>
   <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:0 0 auto;align-items:start">
     <div>
 <pre class="pseudo"><span class="c">── microescala ──</span>
@@ -606,6 +666,8 @@ const io = new IntersectionObserver(es => {
 }, {root: deck, threshold: [0, 0.55]});
 slides.forEach(s => io.observe(s));
 const isOn = el => visible.has(slides.indexOf(el.closest('.slide')));
+// las animaciones por pasos arrancan sólo cuando su diapositiva es la actual, no cuando asoma un borde
+const esActual = el => slides.indexOf(el.closest('.slide')) === cur;
 
 /* ---------- utilidades de canvas ---------- */
 function setup(cv, draw) {
@@ -1000,6 +1062,145 @@ function paso(P, R, C, p, M) {
     if (reduce || !isOn(cv)) return;
     if (!t0) t0 = ts;
     draw(Math.min(1, ((ts - t0) % 6500)/4200)); }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- regla 1: trayectorias de las 20 réplicas ---------- */
+{
+  const cv = document.getElementById('cv-micro');
+  const st = setup(cv, () => draw()); let tray = [];
+  function simular(){ tray = []; const p = P0, Y = 10;
+    for (let l=0;l<20;l++){ let X = 10; const pts = [X];
+      for (let t=0;t<Y;t++){ for (let k=0;k<p.N;k++){ const bn = p.b*X*(1-X/p.C)/p.N, dn = p.d*X/p.N, u = Math.random();
+          if (u < bn) X++; else if (u < bn+dn) X--; } pts.push(X); }
+      tray.push(pts); } draw(); }
+  function draw(){ const {ctx,W,H} = st; if (!W || !tray.length) return; ctx.clearRect(0,0,W,H);
+    const m = {l:70,r:20,t:56,b:96}, w = W-m.l-m.r, h = H-m.t-m.b, X = t => m.l+t/10*w, Y = v => m.t+h-v/100*h;
+    ctx.strokeStyle = '#3a2d5c'; ctx.fillStyle = '#cdbcd9'; ctx.font = '14px "Nunito Sans",sans-serif'; ctx.lineWidth = 1;
+    for (const v of [0,20,40,60,80,100]){ ctx.beginPath(); ctx.moveTo(m.l,Y(v)); ctx.lineTo(m.l+w,Y(v)); ctx.stroke(); ctx.textAlign = 'right'; ctx.fillText(v, m.l-8, Y(v)+5); }
+    ctx.textAlign = 'center'; for (let t=0;t<=10;t+=2) ctx.fillText(t, X(t), m.t+h+20);
+    ctx.setLineDash([6,5]); ctx.strokeStyle = '#ffc48a'; ctx.beginPath(); ctx.moveTo(m.l,Y(80)); ctx.lineTo(m.l+w,Y(80)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#ffc48a'; ctx.textAlign = 'left'; ctx.fillText('equilibrio C(1 − d/b) = 80', m.l+8, Y(80)-8);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#9c8bb8'; ctx.beginPath(); ctx.moveTo(X(0),Y(0)-1.5); ctx.lineTo(X(10),Y(0)-1.5); ctx.stroke();
+    ctx.fillStyle = '#9c8bb8'; ctx.textAlign = 'right'; ctx.fillText('π = 0: siempre 0', m.l+w, Y(0)-10);
+    ctx.lineWidth = 1.6; for (const pts of tray){ ctx.strokeStyle = 'rgba(255,122,107,.55)'; ctx.beginPath(); pts.forEach((v,t) => ctx.lineTo(X(t),Y(v))); ctx.stroke(); }
+    ctx.strokeStyle = '#cdbcd9'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(m.l,m.t-6); ctx.lineTo(m.l,m.t+h); ctx.lineTo(m.l+w+6,m.t+h); ctx.stroke();
+    ctx.fillStyle = '#f6ece6'; ctx.font = '600 14px "Nunito Sans",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('años', m.l+w/2, m.t+h+42);
+    ctx.save(); ctx.translate(18, m.t+h/2); ctx.rotate(-Math.PI/2); ctx.fillText('escarabajos en la celda (n)', 0, 0); ctx.restore();
+  }
+  document.getElementById('b-micro').onclick = simular; simular();
+}
+
+/* ---------- regla 2: el ejemplo de inclusión y emisión ---------- */
+{
+  const sv = document.getElementById('sv-emision');
+  const vals = [0.9, 0.2, 0.4, 0.0, 0.6, 0.3, 0.1];          // tu celda + sus 6 vecinas
+  const w = vals.filter(v => v > 0).length, dmax = Math.max(...vals.slice(1).map(v => Math.abs(vals[0] - v)));
+  const pI = w/(1+w)*dmax, suma = vals.reduce((a,b) => a+b, 0), m = suma/7, exc = vals[0]-m, e = 0.8*exc;
+  const pos = [[0,0],[0,-1],[0,1],[-0.866,-0.5],[-0.866,0.5],[0.866,-0.5],[0.866,0.5]];
+  const s = 46, cx = 160, cy = 190, d = s*SQ3;
+  const hx = (x,y,r) => Array.from({length:6},(_,k) => `${x+r*Math.cos(k*Math.PI/3)},${y+r*Math.sin(k*Math.PI/3)}`).join(' ');
+  const f = (v, n=2) => v.toFixed(n).replace('.', ',');
+  let h = '';
+  pos.forEach(([a,b],k) => { const x = cx+a*d, y = cy+b*d;
+    h += `<polygon points="${hx(x,y,s*0.97)}" fill="${vals[k]>0?heat(vals[k]):'#2b2150'}" fill-opacity="${k?0.55+0.45*vals[k]:1}" stroke="${k?'#4a3a78':'#fff'}" stroke-width="${k?1:3}"/>`;
+    h += `<text x="${x}" y="${y+6}" text-anchor="middle" font-family="Poppins, sans-serif" font-size="18" font-weight="700" fill="${vals[k]>0.15?'#2a0f1a':'#f6ece6'}">${f(vals[k],1)}</text>`; });
+  const paso = (y, n, t) => `<circle cx="306" cy="${y-6}" r="12" fill="#ff7a6b"/><text x="306" y="${y-1}" text-anchor="middle" font-family="Poppins, sans-serif" font-weight="700" font-size="14" fill="#2a0f1a">${n}</text><text x="326" y="${y}" font-weight="700" fill="#ffc48a">${t}</text>`;
+  h += `<g font-family="Nunito Sans, sans-serif" font-size="16" fill="#f6ece6">
+    ${paso(38,1,'¿Participa? (sorteo)')}
+    <text x="326" y="62">w = ${w} con escarabajos, dmáx = ${f(dmax,1)}</text>
+    <text x="326" y="86">p<tspan font-size="11" dy="4">I</tspan><tspan dy="-4"> = ${w}/${w+1} × ${f(dmax,1)} = </tspan><tspan font-weight="700">${f(pI)}</tspan></text>
+    <text x="326" y="108" fill="#cdbcd9" font-size="14">en el ejemplo, el sorteo dice que sí</text>
+    ${paso(148,2,'Promedio (participan las 7)')}
+    <text x="326" y="172">${f(suma,1)} / 7 = <tspan font-weight="700">${f(m)}</tspan></text>
+    ${paso(212,3,'Exceso de la celda')}
+    <text x="326" y="236">${f(vals[0])} − ${f(m)} = <tspan font-weight="700">${f(exc)}</tspan></text>
+    ${paso(276,4,'Emigra el 80 % (γ₁ = 0,8)')}
+    <text x="326" y="306" font-size="21" font-family="Poppins, sans-serif" font-weight="700" fill="#ff7a6b">e = 0,8 × ${f(exc)} = ${f(e)}</text>
+    <text x="326" y="330" fill="#cdbcd9" font-size="15">≈ ${Math.round(e*100)} escarabajos (con C = 100)</text>
+    <text x="30" y="384" fill="#cdbcd9" font-size="14">Borde blanco: tu celda. Números de ejemplo.</text></g>`;
+  sv.innerHTML = h;
+}
+
+/* ---------- regla 2: la cascada de la emisión ---------- */
+{
+  const box = document.getElementById('casc');
+  let k = 0, t0 = 0;
+  const set = n => { k = n; box.className = 'card casc' + Array.from({length:n}, (_,q) => ' k'+(q+1)).join(''); };
+  const replay = () => { set(0); t0 = performance.now(); };
+  document.getElementById('casc-b').onclick = replay;
+  if (reduce) set(5);
+  let was = false;
+  function tick(ts){ requestAnimationFrame(tick);
+    const on = esActual(box);
+    if (on && !was && !reduce) replay();
+    was = on;
+    if (!on || reduce) return;
+    const n = Math.min(5, Math.floor((ts - t0) / 1100));
+    if (n !== k) set(n); }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- regla 3: reparto, viaje y supervivencia, con flechas ---------- */
+{
+  const sv = document.getElementById('sv-llegada'), cap = document.getElementById('r3-cap');
+  const pasos = [...document.querySelectorAll('#r3-pasos .paso')];
+  const N = [90, 20, 40, 0, 60, 30, 10];
+  const pos = [[0,0],[0,-1],[0,1],[-0.866,-0.5],[-0.866,0.5],[0.866,-0.5],[0.866,0.5]];
+  const s0 = 62, cx = 300, cy = 215, d = s0*SQ3;
+  const hx = (x,y,r) => Array.from({length:6},(_,k) => `${x+r*Math.cos(k*Math.PI/3)},${y+r*Math.sin(k*Math.PI/3)}`).join(' ');
+  const P = pos.map(([a,b]) => [cx+a*d, cy+b*d]);
+  let h = '<defs><marker id="r3-punta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ffc48a"/></marker></defs>';
+  h += '<g font-family="Poppins, sans-serif" font-weight="700">';
+  P.forEach(([x,y],k) => {
+    const v = N[k]/100;
+    h += `<polygon points="${hx(x,y,s0*0.97)}" fill="${v>0?heat(v):'#2b2150'}" fill-opacity="${k?0.55+0.45*v:1}" stroke="${k?'#4a3a78':'#fff'}" stroke-width="${k?1:3}"/>`;
+    if (k) h += `<text x="${x}" y="${y+7}" text-anchor="middle" font-size="20" fill="${v>0.15?'#2a0f1a':'#f6ece6'}">${N[k]}</text>`;
+  });
+  h += `<text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="22" fill="#2a0f1a" class="r3-c0">90</text>`;
+  h += `<text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="20" fill="#2a0f1a" class="r3-c4">52+</text>`;
+  // flechas desde tu celda hacia cada vecina, apareciendo una tras otra
+  P.forEach(([x,y],k) => { if (!k) return;
+    const x1 = cx+(x-cx)*0.22, y1 = cy+(y-cy)*0.22, x2 = cx+(x-cx)*0.8, y2 = cy+(y-cy)*0.8;
+    h += `<line class="r3-f" data-k="${k}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffc48a" stroke-width="4" stroke-linecap="round" marker-end="url(#r3-punta)"/>`; });
+  // insignias en cada flecha (y una para la propia celda): 6 al repartir, 5 al llegar
+  P.forEach(([x,y],k) => {
+    const bx = k ? (cx+x)/2 : cx, by = k ? (cy+y)/2 : cy+26;
+    h += `<g class="r3-b1"><circle cx="${bx}" cy="${by}" r="15" fill="#ffc48a"/><text x="${bx}" y="${by+5}" text-anchor="middle" font-size="14" fill="#2a0f1a">6</text></g>`;
+    h += `<g class="r3-b2"><circle cx="${bx}" cy="${by}" r="15" fill="#e2475e"/><text x="${bx}" y="${by+5}" text-anchor="middle" font-size="14" fill="#fff">5</text></g>`;
+  });
+  // sorteo de supervivencia: la vecina vacía y la que tiene 20
+  for (const [k, txt] of [[3, '35 % de sobrevivir'], [1, '44 % de sobrevivir']]) { const [ex, ey] = P[k];
+    h += `<g class="r3-v"><polygon points="${hx(ex,ey,s0*0.97)}" fill="none" stroke="#7ac8ff" stroke-width="4" stroke-dasharray="8 6"/>
+          <text x="${ex}" y="${ey-s0-10}" text-anchor="middle" font-size="16" fill="#7ac8ff">${txt}</text></g>`; }
+  h += `<text x="22" y="34" font-size="17" fill="#ff7a6b" class="r3-l">−8 se pierden en el viaje</text>`;
+  h += '</g>';
+  sv.innerHTML = h;
+  const flechas = [...sv.querySelectorAll('.r3-f')];
+  flechas.forEach((e, q) => e.style.transition = `opacity .35s ${0.18*q}s`);
+  const caps = ['Tu celda (borde blanco) emitió 43 escarabajos.',
+    '1 · Se reparte entre las 7 que participan: unos 6 para cada una, incluida la tuya.',
+    '2 · En el viaje llega el 80 %: unos 5 a cada una. Se pierden 8.',
+    '3 · Las que no emitieron sortean si sobreviven: la vacía con 35 %, la que tiene 20 con 44 %.',
+    '4 · Tu celda emitió, así que no sortea: 90 − 43 + 5 = 52, más lo que le manden sus vecinas.'];
+  const show = (sel, on) => sv.querySelectorAll(sel).forEach(e => e.style.opacity = on ? 1 : 0);
+  let k = -1, t0 = 0, was = false;
+  function set(n){ if (n === k) return; k = n;
+    show('.r3-f', n === 1 || n === 2); show('.r3-b1', n === 1); show('.r3-b2', n >= 2); show('.r3-l', n >= 2); show('.r3-v', n === 3);
+    show('.r3-c0', n < 4); show('.r3-c4', n >= 4);
+    pasos.forEach(p => p.classList.toggle('act', +p.dataset.k === n));
+    cap.textContent = caps[n]; }
+  sv.querySelectorAll('.r3-b1,.r3-b2,.r3-l,.r3-v,.r3-c0,.r3-c4').forEach(e => e.style.transition = 'opacity .45s');
+  const replay = () => { t0 = performance.now(); set(0); };
+  document.getElementById('r3-b').onclick = replay;
+  set(reduce ? 4 : 0);
+  function tick(ts){ requestAnimationFrame(tick);
+    const on = esActual(sv);
+    if (on && !was && !reduce) replay();
+    was = on;
+    if (!on || reduce) return;
+    set(Math.min(4, Math.floor((ts - t0) / 2600))); }
   requestAnimationFrame(tick);
 }
 
