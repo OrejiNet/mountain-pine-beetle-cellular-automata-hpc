@@ -52,6 +52,29 @@ hacia los lados. Las filas hacen los dos trabajos, y por eso son las que varían
 > cells* es todo el anillo de celdas prestadas, por los cuatro lados. Acá la
 > palabra se angostó a las filas porque sólo las filas se prestan.
 
+Un **stencil** es **una sola fórmula que se aplica a todas las celdas por
+igual, y que sólo nombra posiciones relativas**: "la de arriba", "la de abajo a
+la izquierda". Nunca nombra una celda concreta del mapa.
+
+La comparación más fiel es una fórmula de planilla. Se escribe en B2
+`=(B2 + A2 + C2 + B1 + B3) / 5` y se copia a las 2500 celdas de la hoja: en
+cada una, la fórmula se reinterpreta respecto de dónde quedó, y en D7 pasa a
+leer D7, C7, E7, D6 y D8. Una fórmula, toda la planilla, porque las referencias
+son relativas. Eso es un stencil, y las referencias relativas son los
+desplazamientos `(di, dj)` de las tablas de `hexgrid.c`. La diferencia es sólo
+de empaquetado: la planilla guarda la forma y la operación juntas en el texto de
+la celda, y C las separa en la lista de desplazamientos y el bucle que la
+recorre. (La palabra viene de la plantilla de pintura, pero la planilla explica
+mejor la idea.)
+
+El stencil de este proyecto son 7 celdas: la celda y sus 6 vecinas hexagonales.
+De ahí salen las dos propiedades que hacen paralelizable el problema. Todas las
+celdas se pueden calcular a la vez, porque leen el estado viejo y escriben el
+nuevo — igual que en la planilla, donde el orden de cálculo no cambia el
+resultado. Y la comunicación crece con el **perímetro** de cada franja mientras
+el cómputo crece con su **área**, que es por qué conviene repartir por filas. La
+forma concreta del stencil es la pieza 2.
+
 Una consecuencia concreta: **el número de procesadores lo limitan las filas, no
 las celdas.** Cada procesador necesita al menos `halo` filas propias, y por eso
 `bsp_sim.c:244` aborta cuando no alcanza. Con 30 filas y el diseño B no se
