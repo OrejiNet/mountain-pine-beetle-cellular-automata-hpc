@@ -134,7 +134,7 @@ a{color:var(--peach)}
   <h2>El sistema: una plaga que avanza por el bosque</h2>
   <div class="split">
     <div>
-      <p class="lead">El escarabajo del pino de montaña (<i>Dendroctonus ponderosae</i>) coloniza pinos, provoca su muerte masiva y se dispersa hacia los árboles cercanos. Desde 1990 ha causado la pérdida de cerca del 50% del volumen comercial de pino lodgepole de Columbia Británica.</p>
+      <p class="lead">El escarabajo del pino de montaña (<i>Dendroctonus ponderosae</i>) coloniza pinos, provoca su muerte masiva y se dispersa hacia los árboles cercanos. Su mayor epidemia registrada, en Columbia Británica durante los años 90 y 2000, afectó más de 18 millones de hectáreas y mató cerca del 53% del volumen de pino comercial al 2012.</p>
       <ul>
         <li>Lo que interesa es <b>dónde y qué tan rápido</b> se expande la infestación.</li>
         <li>El avance depende sobre todo de lo que pasa <b>cerca</b> de cada lugar del bosque, así que un autómata celular encaja bien.</li>
@@ -172,9 +172,9 @@ a{color:var(--peach)}
     <div class="ar" aria-hidden="true">→</div>
     <div class="st"><h3>Regla 1 · crecer</h3><div class="vr"><span class="sy">n</span><span>escarabajos en la celda, de 0 a C</span></div></div>
     <div class="ar" aria-hidden="true">→</div>
-    <div class="st"><h3>Regla 2 · emitir</h3><div class="vr"><span class="sy"><span style="text-decoration:overline">π</span></span><span>promedio de la vecindad</span></div><div class="vr"><span class="sy">e</span><span>lo que emigra de la celda</span></div></div>
+    <div class="st"><h3>Regla 2 · participar y emitir</h3><div class="vr"><span class="sy">p<sub>I</sub></span><span>probabilidad de participar en la dispersión</span></div><div class="vr"><span class="sy"><span style="text-decoration:overline">π</span></span><span>promedio de las que participan</span></div><div class="vr"><span class="sy">e</span><span>lo que emigra de la celda</span></div></div>
     <div class="ar" aria-hidden="true">→</div>
-    <div class="st"><h3>Regla 3 · llegar</h3><div class="vr"><span class="sy">llegada</span><span>lo que recibe de sus vecinas</span></div><div class="vr"><span class="sy">p<sub>S</sub></span><span>probabilidad de colonizar una celda vacía</span></div></div>
+    <div class="st"><h3>Regla 3 · llegar</h3><div class="vr"><span class="sy">llegada</span><span>lo que recibe de sus vecinas</span></div><div class="vr"><span class="sy">p<sub>S</sub></span><span>probabilidad de sobrevivir al recibir</span></div></div>
     <div class="ar" aria-hidden="true">→</div>
     <div class="st est"><span class="sy">π<sub>ij</sub>(t+1)</span><span>densidad nueva</span><small>estado del año siguiente</small></div>
   </div>
@@ -202,13 +202,13 @@ a{color:var(--peach)}
 
 <!-- 5. Regla 2 -->
 <section class="slide">
-  <h2>Regla 2: la celda decide si emigra</h2>
+  <h2>Regla 2: quién participa y quién emigra</h2>
   <div class="split">
     <div>
-      <p style="margin-top:0">Se compara la celda con el promedio de su vecindad de 7 celdas:</p>
-      <div class="eq"><span style="text-decoration:overline">π</span><sub><i>ij</i></sub> = ( π<sub><i>ij</i></sub> + Σ<sub>vecinos</sub> π<sub><i>kl</i></sub> ) / 7</div>
-      <div class="eq"><i>e</i><sub><i>ij</i></sub> = γ₁ · (π<sub><i>ij</i></sub> − <span style="text-decoration:overline">π</span><sub><i>ij</i></sub>) &nbsp;si π<sub><i>ij</i></sub> &gt; <span style="text-decoration:overline">π</span><sub><i>ij</i></sub>, &nbsp;si no 0</div>
-      <p style="margin:.3em 0">Es la <b>presión por hacinamiento</b>: se van de donde hay más hacia donde hay menos. Sin azar.</p>
+      <p style="margin-top:0;font-size:16px"><b>a) Inclusión (al azar).</b> Cada celda participa este año con probabilidad <span style="white-space:nowrap">p<sub><i>I</i></sub> = <i>w</i>/(1+<i>w</i>) · <i>d</i><sub>máx</sub></span>, con <i>w</i> = vecinas infestadas (+1 si ella lo está) y <i>d</i><sub>máx</sub> = mayor diferencia de densidad con sus vecinas. Las que no salen sorteadas no emiten ni reciben.</p>
+      <p style="margin:0;font-size:16px"><b>b) Emisión (sin azar).</b> Se compara con el promedio de las <i>m</i> celdas de la vecindad que participan:</p>
+      <div class="eq"><i>e</i><sub><i>ij</i></sub> = γ₁ · (π<sub><i>ij</i></sub> − <span style="text-decoration:overline">π</span><sub><i>ij</i></sub>) &nbsp;si π<sub><i>ij</i></sub> ≥ <span style="text-decoration:overline">π</span><sub><i>ij</i></sub>, &nbsp;si no 0</div>
+      <p style="margin:.3em 0;font-size:16px">Es la <b>presión por hacinamiento</b>: se van de donde hay más hacia donde hay menos. En el ejemplo participan las 7.</p>
       <div class="card casc" id="casc">
         <div class="casc-h"><h3>El ejemplo, contado en escarabajos (C = 100)</h3><button id="casc-b" type="button">Ver de nuevo</button></div>
         <div class="cbar" aria-hidden="true">
@@ -234,11 +234,11 @@ a{color:var(--peach)}
   <div class="split">
     <div class="pasos" id="r3-pasos">
       <p style="margin:0">Lo que emitió cada celda llega a su vecindad. Seguimos el ejemplo: <b>tu celda emitió 43</b> escarabajos.</p>
-      <div class="paso" data-k="1"><span class="pn">1</span><div><b>Repartir en 7:</b> 43 / 7 ≈ <b>6</b> para cada celda de la vecindad (sus 6 vecinas y ella misma).</div></div>
+      <div class="paso" data-k="1"><span class="pn">1</span><div><b>Repartir entre las que participan:</b> aquí son las 7, así que 43 / 7 ≈ <b>6</b> para cada una (sus 6 vecinas y ella misma).</div></div>
       <div class="paso" data-k="2"><span class="pn">2</span><div><b>El viaje:</b> llega el 80% (γ₂ = 0,8), unos <b>5</b> a cada una. Se pierden 8.</div></div>
-      <div class="paso" data-k="3"><span class="pn">3</span><div><b>Celda vacía:</b> los que llegan se establecen sólo con probabilidad <span style="white-space:nowrap">p<sub>S</sub> = 1/3 + 1/3 · (4/π) · arctan(llegada)</span>.<br><span class="ej">Si llegan 5 (llegada = 0,05): 35%. Si falla, sigue en 0.</span></div></div>
-      <div class="paso" data-k="4"><span class="pn">4</span><div><b>Celda infestada:</b> π nuevo = π − e + llegada.<br><span class="ej">Tu celda: 90 − 43 + 5 = 52, más lo que le manden sus vecinas.</span></div></div>
-      <p style="margin:0;color:var(--soft);font-size:15px">Cada celda <b>suma lo que le llega</b> (gather): llegada = (γ₂/7)·(e propia + Σ e vecinas). Si pasa de 1, queda en 1.</p>
+      <div class="paso" data-k="3"><span class="pn">3</span><div><b>Celda que no emitió</b> (vacía o bajo el promedio): sobrevive con <span style="white-space:nowrap">p<sub>S</sub> = 1/3 + 1/3 · (4/π) · arctan(π + llegada)</span> y queda en π + llegada. <b>Si falla, queda en 0.</b><br><span class="ej">Vacía que recibe 5: 35%. Con 30 escarabajos que recibe 5: 48%.</span></div></div>
+      <div class="paso" data-k="4"><span class="pn">4</span><div><b>Celda que emitió:</b> π nuevo = π − e + llegada, sin sorteo.<br><span class="ej">Tu celda: 90 − 43 + 5 = 52, más lo que le manden sus vecinas.</span></div></div>
+      <p style="margin:0;color:var(--soft);font-size:15px">Cada celda <b>suma lo que le llega</b> (gather): cada emisora entrega γ₂·e/m a las m que participan en su vecindad. Si pasa de 1, queda en 1.</p>
     </div>
     <div class="fig" id="r3-fig"><svg id="sv-llegada" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet" aria-label="Reparto de los 43 escarabajos emitidos"></svg>
       <button id="r3-b" type="button" style="position:absolute;top:10px;right:10px;min-height:36px">Ver de nuevo</button>
@@ -255,8 +255,8 @@ a{color:var(--peach)}
         <thead><tr><th>Regla</th><th>Mira vecinas</th><th>Azar</th></tr></thead>
         <tbody>
           <tr><td>1. Crecer o decrecer</td><td>No</td><td>Sí</td></tr>
-          <tr><td>2. Emitir</td><td>Sí, el promedio</td><td>No</td></tr>
-          <tr><td>3. Llegar y establecerse</td><td>Sí, lo que emiten</td><td>Sólo en celdas vacías</td></tr>
+          <tr><td>2. Participar y emitir</td><td>Sí, diferencias y promedio</td><td>Sí, el sorteo de inclusión</td></tr>
+          <tr><td>3. Llegar y establecerse</td><td>Sí, lo que emiten</td><td>Sí, la supervivencia de las que no emitieron</td></tr>
         </tbody>
       </table>
       <p style="font-size:15px;color:var(--soft)">Orden en cada año: 1 → 2 → 3. Entre una regla y la siguiente hay que sincronizar.</p>
@@ -282,7 +282,7 @@ a{color:var(--peach)}
     <label for="d-g2">γ₂ <input id="d-g2" type="range" min="0" max="1" step="0.05" value="0.8"><span id="d-g2v">0,80</span></label>
   </div>
   <div class="stats"><span><strong id="d-t">0</strong>años</span><span><strong id="d-inf">0</strong>celdas infestadas</span><span><strong id="d-pob">0</strong>densidad total</span></div>
-  <div class="fig" style="flex:1"><canvas id="cv-demo"></canvas><div class="cap">Haz clic para agregar un foco. Demo en el navegador con M = 6 réplicas (el modelo usa 20) para que corra fluido.</div></div>
+  <div class="fig" style="flex:1"><canvas id="cv-demo"></canvas><div class="cap">Parte de un foco de 7 celdas; haz clic para agregar otro. Mismas reglas que el simulador en C (con inclusión y supervivencia), con M = 6 réplicas en vez de 20 para que corra fluido.</div></div>
 </section>
 
 <!-- 9. Por qué se paraleliza -->
@@ -379,7 +379,7 @@ P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
         <li>El reparto cíclico de filas lo descartamos: cada fila necesitaría halos de otros dos procesadores.</li>
       </ul>
     </div>
-    <div class="fig"><canvas id="cv-desb"></canvas><div class="cap">Ilustración: con bloques, sólo el procesador P1 tiene celdas infestadas.</div></div>
+    <div class="fig"><canvas id="cv-desb"></canvas><div class="cap">Ilustración: con bloques, casi toda la mancha cae en el procesador P1.</div></div>
   </div>
 </section>
 
@@ -496,9 +496,10 @@ P, Pn = Pn, P               <span class="c"># doble buffer</span></pre>
     <li>Liu, Y. &amp; Estep, D. (2025). A multiscale stochastic cellular automata model for dispersion of mountain pine beetles. <i>Royal Society Open Science</i>, 12: 241934. <a href="https://doi.org/10.1098/rsos.241934">doi.org/10.1098/rsos.241934</a></li>
     <li>Código de los autores: <a href="https://github.com/liu-yanjun-dev/MPB-Infestation">github.com/liu-yanjun-dev/MPB-Infestation</a> (el paper lo cita como Irene-liu-724/MPB-Infestation)</li>
     <li>Bone, C. et al. (2006). A fuzzy-constrained cellular automata model of forest insect infestations. <i>Ecological Modelling</i>, 192: 107–125.</li>
-    <li>Carroll, A. et al. (2017). MPBSpread: autómata celular para evaluar el control del escarabajo en Alberta.</li>
+    <li>Carroll, A., Seely, B., Welham, C. &amp; Nelson, H. (2017). <i>Assessing the effectiveness of Alberta's forest management program against the mountain pine beetle</i>. Informe final, fRI Research, proyecto 246.18. (Presenta MPBSpread, un autómata celular del escarabajo en Alberta.)</li>
     <li>Valiant, L. G. (1990). A bridging model for parallel computation. <i>Communications of the ACM</i>, 33(8): 103–111. (Modelo BSP)</li>
-    <li>Suijlen, W. J. BSPonMPI: implementación de BSPlib sobre MPI. <a href="https://github.com/wijnand-suijlen/bsponmpi">github.com/wijnand-suijlen/bsponmpi</a></li>
+    <li>Suijlen, W. J. BSPonMPI 1.1.1: implementación de BSPlib sobre MPI. <a href="https://github.com/wijnand-suijlen/bsponmpi">github.com/wijnand-suijlen/bsponmpi</a></li>
+    <li>Natural Resources Canada. Mountain pine beetle (factsheet). <a href="https://www.nrcan.gc.ca/forests/insects-diseases/13397">nrcan.gc.ca/forests/insects-diseases/13397</a> (cifras de la epidemia en Columbia Británica)</li>
     <li>Butler, T., Jakeman, J. &amp; Wildey, T. (2018). Combining push-forward measures and Bayes' rule to construct consistent solutions to stochastic inverse problems. <i>SIAM J. Sci. Comput.</i>, 40(2): A984–A1011. (Método de la calibración)</li>
     <li>Graham, L. et al. (2020). BET: Butler, Estep, Tavener Method v3.0.0. <a href="http://ut-chg.github.io/BET/">ut-chg.github.io/BET</a></li>
     <li>Fachada, N. et al. (2017). Parallelization strategies for spatial agent-based models. <i>Int. J. Parallel Programming</i>, 45: 449–481.</li>
@@ -607,17 +608,27 @@ function microCell(v, p, M) {
   return acc/(M*p.C);
 }
 function paso(P, R, C, p, M) {
-  const Q = P.map(v => microCell(v, p, M));
-  const E = new Float64Array(R*C);
+  // Igual que src/reglas.c: inclusión, emisión entre incluidas, supervivencia de las no contribuyentes.
+  // Fuera del mapa hay celdas con densidad 0 que participan y reciben, pero nunca emiten (frontera absorbente).
+  const n = R*C, Q = P.map(v => microCell(v, p, M));
+  const I = new Uint8Array(n), E = new Float64Array(n), S = new Float64Array(n), N = new Float64Array(n);
   for (let i=0;i<R;i++) for (let j=0;j<C;j++){
-    const v = Q[i*C+j]; let s = v; for (const [a,b] of neigh(i,j,R,C)) s += Q[a*C+b];
-    const m = s/7; E[i*C+j] = v>m ? p.gamma1*(v-m) : 0; }
-  const N = new Float64Array(R*C);
+    const k=i*C+j, v=Q[k], ns=neigh(i,j,R,C);
+    let w = v>0 ? 1 : 0, dmax = ns.length<6 ? v : 0;
+    for (const [a,b] of ns){ const q=Q[a*C+b]; if (q>0) w++; dmax = Math.max(dmax, Math.abs(v-q)); }
+    I[k] = Math.random() < w/(1+w)*dmax ? 1 : 0; }
   for (let i=0;i<R;i++) for (let j=0;j<C;j++){
-    const k=i*C+j; let s=E[k]; for (const [a,b] of neigh(i,j,R,C)) s += E[a*C+b];
-    const lleg = p.gamma2/7*s; let nv;
-    if (Q[k] === 0) nv = (lleg>0 && Math.random() < p.phi + p.rho*Math.atan(lleg)) ? lleg : 0;
-    else nv = Q[k] - E[k] + lleg;
+    const k=i*C+j, v=Q[k]; if (!I[k] || v<=0) continue;
+    const ns=neigh(i,j,R,C); let s=v, m=1+(6-ns.length);
+    for (const [a,b] of ns) if (I[a*C+b]) { s+=Q[a*C+b]; m++; }
+    const media = s/m;
+    if (v >= media) { E[k] = p.gamma1*(v-media); S[k] = p.gamma2*E[k]/m; } }
+  for (let i=0;i<R;i++) for (let j=0;j<C;j++){
+    const k=i*C+j; let nv = Q[k];
+    if (I[k]) { let lleg = S[k]; for (const [a,b] of neigh(i,j,R,C)) lleg += S[a*C+b];
+      if (E[k] > 0) nv = Q[k] - E[k] + lleg;
+      else if (lleg > 0) { nv = Q[k] + lleg;
+        if (!(Math.random() < p.phi + p.rho*4/Math.PI*Math.atan(nv))) nv = 0; } }
     N[k] = Math.min(1, nv); }
   return N;
 }
@@ -818,10 +829,10 @@ function paso(P, R, C, p, M) {
   h += '</g>';
   sv.innerHTML = h;
   const caps = ['Tu celda (borde blanco) emitió 43 escarabajos.',
-    '1 · Se reparte en 7: unos 6 para cada celda, incluida la tuya.',
+    '1 · Participan las 7: unos 6 para cada celda, incluida la tuya.',
     '2 · En el viaje llega el 80%: unos 5 a cada una. Se pierden 8.',
     '3 · La vecina vacía recibe 5: se coloniza con 35% de probabilidad.',
-    '4 · Tu celda: 90 − 43 + 5 = 52, más lo que le manden sus vecinas.'];
+    '4 · Tu celda emitió, así que no se sortea: 90 − 43 + 5 = 52, más lo que le manden sus vecinas.'];
   const show = (sel, on) => sv.querySelectorAll(sel).forEach(e => e.style.opacity = on ? 1 : 0);
   let k = -1, t0 = 0, was = false;
   function set(n){ if (n===k) return; k = n;
@@ -856,7 +867,7 @@ document.getElementById('tb-params').innerHTML = [
   const R=30; let C=52; const p={...P0}; let G, t, play=true, last=0;
   const st = setup(cv, () => { const c = Math.max(30, Math.min(110, Math.round(st.W/(st.H-34)*SQ3*R/1.5)));
     if (c !== C || !G) { C = c; reset(); } else draw(); });
-  function reset(){ G=new Float64Array(R*C); G[15*C+Math.floor(C/2)]=1; t=0; stats(); draw(); }
+  function reset(){ G=new Float64Array(R*C); const ci=15, cj=Math.floor(C/2); G[ci*C+cj]=1; for (const [a,b] of neigh(ci,cj,R,C)) G[a*C+b]=0.5; t=0; stats(); draw(); }
   function stats(){ document.getElementById('d-t').textContent=t;
     document.getElementById('d-inf').textContent=G.reduce((a,v)=>a+(v>0),0);
     document.getElementById('d-pob').textContent=G.reduce((a,v)=>a+v,0).toFixed(1).replace('.',','); }
@@ -931,7 +942,8 @@ setInterval(() => { if (!reduce) fase = (fase+1) % FASES.length; }, 1400);
 {
   const cv = document.getElementById('cv-desb');
   const R=24, C=30, NP=4; let G=new Float64Array(R*C); G[9*C+15]=1;
-  const p={...P0}; for (let k=0;k<9;k++) G=paso(G,R,C,p,4);
+  for (const [a,b] of neigh(9,15,R,C)) G[a*C+b]=0.5;
+  const p={...P0}; for (let k=0;k<15;k++) G=paso(G,R,C,p,4);
   const cols=['#ff7a6b','#ffc48a','#9fd18b','#7ac8ff'];
   const st = setup(cv, ({ctx,W,H}) => { ctx.clearRect(0,0,W,H);
     const L=layout(R,C,W-150,H-40,12), carga=[0,0,0,0];
