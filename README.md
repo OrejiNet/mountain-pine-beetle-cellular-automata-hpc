@@ -26,7 +26,7 @@ Detalles: [`docs/modelo.md`](docs/modelo.md) y [`docs/paralelizacion.md`](docs/p
 |---|---|---|
 | [`primera-presentacion.html`](docs/presentacion/primera-presentacion.html) | 30 nov 2026 | La idea: el sistema, las tres reglas y la paralelización híbrida. 17 diapositivas. |
 | [`borrador-diciembre.html`](docs/presentacion/borrador-diciembre.html) | dic 2026 | La anterior más las diapositivas de resultados, antes de reestructurarlas. 22 diapositivas; no se presentó. |
-| [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 21 dic 2026 | La defensa del proyecto: código y resultados. 17 diapositivas. |
+| [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 21 dic 2026 | La defensa del proyecto: código y resultados. 22 diapositivas; también en [PDF](docs/presentacion/segunda-presentacion.pdf). |
 
 ## Estructura
 
