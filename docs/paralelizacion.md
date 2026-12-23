@@ -1,10 +1,12 @@
 # Paralelización híbrida: BSP + OpenMP
 
-El autómata es un **stencil**: el estado nuevo de cada celda depende sólo de ella y de sus vecinas en el paso anterior.
+El autómata es un **stencil**: el estado nuevo de cada celda sale de la misma fórmula, aplicada a ella y a un conjunto fijo de vecinas cercanas, con los valores del paso anterior.
 
 $$\pi_{ij}(t+1) = f\big(\pi_{ij}(t),\ V_{ij}(t)\big)$$
 
-Donde $\pi_{ij}(t)$ es la densidad de la celda $(i,j)$ en el año $t$ (la misma de [`modelo.md`](modelo.md)), $V_{ij}(t)$ son sus 6 vecinas en ese mismo año, y $\pi(t)$ sin índices es la grilla completa.
+Donde $\pi_{ij}(t)$ es la densidad de la celda $(i,j)$ en el año $t$ (la misma de [`modelo.md`](modelo.md)), $V_{ij}(t)$ son sus vecinas cercanas en ese mismo año, y $\pi(t)$ sin índices es la grilla completa.
+
+**Hasta dónde llegan las vecinas cercanas.** Ninguna regla mira más allá de las 6 vecinas de la celda, pero en un año se encadenan tres lecturas de vecinas: la inclusión, la emisión y la actualización. Por eso el valor nuevo puede depender de celdas a distancia 3, o a distancia 2 sin inclusión estocástica. El conjunto es fijo, así que sigue siendo un stencil. Ese alcance es el ancho del halo del diseño B.
 
 El esquema híbrido es:
 

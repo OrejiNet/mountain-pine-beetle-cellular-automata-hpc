@@ -58,7 +58,7 @@ misma fórmula**, aplicada a la celda y a **un conjunto fijo de vecinas
 cercanas**, todas **del paso anterior**. Las vecinas se identifican por su
 posición relativa ("la de arriba", "la de abajo a la izquierda"), nunca por una
 celda concreta del mapa. En este proyecto, $\pi_{ij}(t+1)$ se calcula sólo con
-$\pi_{ij}(t)$ y sus 6 vecinas en el año $t$.
+$\pi_{ij}(t)$ y sus vecinas cercanas en el año $t$.
 
 La comparación más fiel es una fórmula de planilla. Se escribe en B2
 `=(B2 + A2 + C2 + B1 + B3) / 5` y se copia a las 2500 celdas de la hoja: en
@@ -71,7 +71,12 @@ la celda, y C las separa en la lista de desplazamientos y el bucle que la
 recorre. (La palabra viene de la plantilla de pintura, pero la planilla explica
 mejor la idea.)
 
-El stencil de este proyecto son 7 celdas: la celda y sus 6 vecinas hexagonales.
+En este proyecto, ninguna regla lee más de 7 celdas: la celda y sus 6 vecinas
+hexagonales. Pero en un año se encadenan tres lecturas de vecinas (inclusión,
+emisión y actualización), así que el valor nuevo puede depender de celdas a
+distancia 3, o a distancia 2 sin inclusión estocástica. El conjunto es fijo:
+sigue siendo un stencil.
+
 De ahí salen las dos propiedades que hacen paralelizable el problema. Todas las
 celdas se pueden calcular a la vez, porque leen el estado viejo y escriben el
 nuevo — igual que en la planilla, donde el orden de cálculo no cambia el
