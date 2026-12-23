@@ -131,6 +131,7 @@ Para avanzar: flechas o espacio. Para saltar a otra diapositiva: escribir su nú
 
 **Si preguntan.**
 
+- *¿Por qué la plaga parte del centro?* Lo elegimos nosotros: no es una regla del modelo. Desde ahí tiene el mismo espacio hacia todos lados y no toca el borde, ni en los 200 años de la diapositiva siguiente. Cerca de la orilla, lo que sale del mapa se perdería y cambiaría el resultado. En otras corridas partimos distinto: con todo el bosque infestado para medir los tiempos, con un disco en el centro para el desbalance y desde el centro de la plaga real para la calibración.
 - *¿Por qué la curva a veces baja?* Porque una celda infestada puede perder el sorteo de supervivencia y quedar en 0.
 
 ## 9. La plaga en vivo: 200 años con 4 procesos y 2 hebras
