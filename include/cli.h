@@ -8,6 +8,7 @@
  *   --sin-inclusion  --supervivencia paper|nuevas  --schedule static|dynamic
  *   --diseno A|B                                     (sólo simular_bsp)
  *   --vivo simbolos|emoji  --pausa-ms N              (animación en la terminal)
+ *   --evolucion                                      (guarda el mapa de cada año)
  */
 #ifndef MPB_CLI_H
 #define MPB_CLI_H
@@ -20,6 +21,7 @@ typedef struct {
     char diseno;            /* 'A' o 'B' */
     int vivo;               /* 0: sin animación; VISTA_SIMBOLOS o VISTA_EMOJI (vista.h) */
     int pausa_ms;           /* pausa entre cuadros de la animación (0 = por defecto, 100 ms) */
+    int evolucion;          /* 1: escribir <salida>/evolucion.csv (io.h) */
 } Opciones;
 
 /* Lee argv sobre p y o (que traen los valores por defecto). 0 si está bien,

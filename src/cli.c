@@ -14,6 +14,7 @@ void cli_ayuda(const char *programa, int acepta_diseno)
            "       [--salida carpeta] [--sin-inclusion] [--supervivencia paper|nuevas]\n"
            "       [--schedule static|dynamic]%s\n"
            "       [--vivo simbolos|emoji] [--pausa-ms N]   (animación del mapa en la terminal)\n"
+           "       [--evolucion]   (guarda el mapa de cada año en <salida>/evolucion.csv)\n"
            "Hebras OpenMP: variable de entorno OMP_NUM_THREADS.\n",
            programa, acepta_diseno ? " [--diseno A|B]" : "");
 }
@@ -50,6 +51,10 @@ int cli_leer(int argc, char **argv, Params *p, Opciones *o, int acepta_diseno)
             return 1;
         if (strcmp(a, "--sin-inclusion") == 0) {
             p->inclusion = 0;
+            continue;
+        }
+        if (strcmp(a, "--evolucion") == 0) {
+            o->evolucion = 1;
             continue;
         }
         if (!v) {

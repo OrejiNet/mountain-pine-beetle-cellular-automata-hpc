@@ -58,6 +58,39 @@ OMP_NUM_THREADS=8 ./build/simular --filas 60 --cols 60 --anios 200 --inicial cen
   (por defecto se escriben en `resultados/`).
 - `Ctrl` + `C` detiene la animación.
 
+## 4. La misma corrida en 3D
+
+```bash
+bash scripts/bosque3d.sh 4 2                  # la vista en vivo y, al terminar, el bosque en 3D
+bash scripts/bosque3d.sh 4 2 --pausa-ms 1     # pasa rápido por la terminal
+```
+
+El script corre lo mismo que `vivo.sh` con la opción `--evolucion`, que guarda el mapa de
+cada año en `evolucion.csv`; con esos datos arma `resultados/bosque3d/bosque-3d.html` y lo
+abre en el navegador. La página es un solo archivo, no necesita internet ni servidor, y se
+puede volver a abrir sin correr de nuevo. La de la corrida de la presentación está en
+[`docs/presentacion/bosque-3d.html`](presentacion/bosque-3d.html).
+
+Cada celda es un hexágono con un pino. La columna crece con la densidad π y toma los mismos
+colores que en la terminal; el escarabajo marca las celdas a las que llegaron ese año. Los
+bloques separados P0, P1… son las filas de cada proceso BSP, y los dos tonos de verde, las de
+sus hebras (con un solo proceso, las franjas H0, H1… son las hebras).
+
+| Control | Qué hace |
+|---|---|
+| Arrastrar · rueda · botón derecho | Gira, acerca y mueve la cámara |
+| Cámara automática · Desde arriba | Sigue a la plaga mientras gira · muestra el mapa completo |
+| Barra de años · `←` `→` · `Inicio` `Fin` | Elige el año |
+| Espacio | Pausa y reanuda (200 años duran 40 s) |
+
+Con `#anio=100` al final de la dirección, la página parte detenida en ese año. Admite mapas de
+hasta 22 500 celdas (150 × 150). Para armarla con otra corrida, basta agregarle `--evolucion`:
+
+```bash
+OMP_NUM_THREADS=8 ./build/simular --filas 100 --cols 100 --anios 200 --evolucion --salida resultados/otra
+python3 scripts/bosque3d.py resultados/otra resultados/otra/bosque-3d.html
+```
+
 ## Qué muestra
 
 | Elemento | Significado |
@@ -87,8 +120,11 @@ que casi todo el tiempo esperan: es el desbalance de carga, visible en el mapa.
 - `src/vista.c`, `include/vista.h`: el dibujo (colores ANSI de 24 bits y
   caracteres Unicode, sin bibliotecas).
 - `simular_cada_anio` en `src/simulacion.c`: llama al dibujo al final de cada año.
-- `mostrar` en `src/bsp_sim.c`: con `--vivo`, el proceso 0 junta las filas de todos
+- `mostrar` en `src/bsp_sim.c`: con `--vivo` o `--evolucion`, el proceso 0 junta las filas de todos
   al final de cada año. Son superpasos aparte, que no se cuentan en el tiempo ni en
   las métricas.
 - `scripts/vivo.sh`: el comando de la demostración.
-- `--vivo` y `--pausa-ms` en `src/cli.c`.
+- `--vivo`, `--pausa-ms` y `--evolucion` en `src/cli.c`; `evolucion.csv` lo escribe `src/io.c`.
+- `scripts/bosque3d.py`: comprueba `evolucion.csv` contra `series.csv` y pone los datos en la página.
+- `scripts/bosque3d_plantilla.html`: el dibujo en 3D (WebGL2, sin bibliotecas).
+- `scripts/bosque3d.sh`: los tres pasos juntos.

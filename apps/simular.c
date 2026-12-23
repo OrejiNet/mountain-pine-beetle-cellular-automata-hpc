@@ -9,6 +9,7 @@
  *
  * Con --vivo simbolos|emoji dibuja el mapa en la terminal al final de cada año:
  *   OMP_NUM_THREADS=8 ./build/simular --filas 60 --cols 60 --anios 200 --vivo simbolos
+ * Con --evolucion guarda además el mapa de cada año en evolucion.csv.
  */
 #include <stdio.h>
 
@@ -24,10 +25,20 @@
 #include <omp.h>
 #endif
 
+/* Lo que se hace con el mapa al final de cada año (NULL: no se pidió). */
+typedef struct {
+    Vista *vista;
+    FILE *evolucion;
+} CadaAnio;
+
 static void al_anio(const Grilla *P, int anio, const Resultado *r, void *ctx)
 {
-    vista_cuadro(ctx, P->v, (size_t)P->ancho, P->halo, 1, anio,
-                 r->poblacion[anio], r->infestadas[anio]);
+    CadaAnio *c = ctx;
+    if (c->evolucion)
+        evolucion_anio(c->evolucion, P, anio);
+    if (c->vista)
+        vista_cuadro(c->vista, P->v, (size_t)P->ancho, P->halo, 1, anio,
+                     r->poblacion[anio], r->infestadas[anio]);
 }
 
 int main(int argc, char **argv)
@@ -55,13 +66,18 @@ int main(int argc, char **argv)
 #ifdef _OPENMP
     hebras = omp_get_max_threads();
 #endif
+    CadaAnio cada = {NULL, NULL};
+    if (o.evolucion && !(cada.evolucion = evolucion_abrir(o.salida)))
+        return 1;
     Vista v;
     if (o.vivo && vista_iniciar(&v, o.vivo, o.pausa_ms, p.filas, p.cols, p.anios, 1, hebras) != 0) {
         fprintf(stderr, "sin memoria para la vista\n");
         return 1;
     }
     v.sin_franjas = p.schedule_dinamico;
-    if (simular_cada_anio(&p, &P, &r, o.vivo ? al_anio : NULL, &v) != 0) {
+    if (o.vivo)
+        cada.vista = &v;
+    if (simular_cada_anio(&p, &P, &r, o.vivo || o.evolucion ? al_anio : NULL, &cada) != 0) {
         if (o.vivo)
             vista_terminar(&v, -1.0);
         fprintf(stderr, "sin memoria durante la simulación\n");
@@ -71,6 +87,8 @@ int main(int argc, char **argv)
         vista_terminar(&v, r.t_total);
     char ruta[4200];
     int err = crear_carpeta(o.salida);
+    if (cada.evolucion)
+        err |= evolucion_cerrar(cada.evolucion);
     snprintf(ruta, sizeof ruta, "%s/final.csv", o.salida);
     err |= guardar_csv(&P, ruta);
     snprintf(ruta, sizeof ruta, "%s/series.csv", o.salida);

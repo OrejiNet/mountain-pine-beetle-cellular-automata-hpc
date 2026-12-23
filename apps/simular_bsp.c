@@ -11,6 +11,7 @@
  *
  * Con --vivo simbolos|emoji el procesador 0 dibuja el mapa en la terminal al
  * final de cada año, con las franjas P0, P1... (más cómodo: scripts/vivo.sh).
+ * Con --evolucion guarda además el mapa de cada año en evolucion.csv.
  */
 #include <stdio.h>
 #include <string.h>
@@ -49,10 +50,20 @@ static void escribir_metricas(FILE *f, void *datos)
     fprintf(f, "\n  ]");
 }
 
+/* Lo que hace pid 0 con el mapa al final de cada año (NULL: no se pidió). */
+typedef struct {
+    Vista *vista;
+    FILE *evolucion;
+} CadaAnio;
+
 static void al_anio(const Grilla *P, int anio, const Resultado *r, void *ctx)
 {
-    vista_cuadro(ctx, P->v, (size_t)P->ancho, P->halo, 1, anio,
-                 r->poblacion[anio], r->infestadas[anio]);
+    CadaAnio *c = ctx;
+    if (c->evolucion)
+        evolucion_anio(c->evolucion, P, anio);
+    if (c->vista)
+        vista_cuadro(c->vista, P->v, (size_t)P->ancho, P->halo, 1, anio,
+                     r->poblacion[anio], r->infestadas[anio]);
 }
 
 static void spmd(void)
@@ -80,14 +91,21 @@ static void spmd(void)
     static MetricasBSP m[MAX_PROCS];
     Grilla final0;
     Resultado r0;
+    CadaAnio cada = {NULL, NULL};
+    if (o.evolucion && pid == 0 && !(cada.evolucion = evolucion_abrir(o.salida))) {
+        bsp_abort("no se pudo crear evolucion.csv\n");
+        return;
+    }
     Vista v;
     if (o.vivo && pid == 0
         && vista_iniciar(&v, o.vivo, o.pausa_ms, p.filas, p.cols, p.anios, np, hebras) != 0) {
         bsp_abort("sin memoria para la vista\n");
         return;
     }
+    if (o.vivo && pid == 0)
+        cada.vista = &v;
     int rc = simular_bsp_cada_anio(&p, o.diseno, o.inicial, &final0, &r0, m,
-                                   o.vivo ? al_anio : NULL, &v);
+                                   o.vivo || o.evolucion ? al_anio : NULL, &cada);
     if (o.vivo && pid == 0)
         vista_terminar(&v, rc == 0 ? r0.t_total : -1.0);
     if (rc != 0) {
@@ -100,6 +118,8 @@ static void spmd(void)
         DatosMetricas d = {m, np};
         char ruta[4200];
         int err = crear_carpeta(o.salida);
+        if (cada.evolucion)
+            err |= evolucion_cerrar(cada.evolucion);
         snprintf(ruta, sizeof ruta, "%s/final.csv", o.salida);
         err |= guardar_csv(&final0, ruta);
         snprintf(ruta, sizeof ruta, "%s/series.csv", o.salida);

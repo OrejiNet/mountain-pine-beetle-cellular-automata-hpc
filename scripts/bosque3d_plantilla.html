@@ -1,0 +1,497 @@
+<!doctype html>
+<!--
+  La evolución de la plaga como un bosque en 3D.
+  scripts/bosque3d.py pone los datos de una corrida en el lugar de DATOS y deja un solo archivo.
+  Dibuja con WebGL2, sin bibliotecas: un hexágono y un pino, repetidos una vez por celda (instancing).
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La plaga en 3D — Escarabajo del pino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#17112b;--panel:#221a3d;--line:#3a2d5c;--ink:#f6ece6;--soft:#d8c9e2;--peach:#ffc48a;--coral:#ff7a6b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 "Nunito Sans",system-ui,sans-serif;overflow:hidden}
+#bosque{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#bosque.arrastra{cursor:grabbing}
+.velo{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 40vw 78vh at 0 22%,rgba(23,17,43,.86),rgba(23,17,43,.6) 48%,transparent),radial-gradient(ellipse 26vw 38vh at 100% 6%,rgba(23,17,43,.72),rgba(23,17,43,.45) 50%,transparent),linear-gradient(0deg,rgba(23,17,43,.88),transparent 16%)}
+.texto{position:fixed;left:max(3.2vw,18px);top:clamp(18px,4.2vh,46px);width:min(25vw,430px);pointer-events:none}
+h1{font:700 clamp(28px,2.9vw,50px)/1.08 Poppins,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 .35em}
+.texto p{margin:0 0 .8em;color:var(--soft);font-size:clamp(15px,1.02vw,19px)}
+.texto b{color:var(--peach);font-weight:700}
+.ley{list-style:none;margin:1.1em 0 0;padding:0;display:grid;gap:7px;font-size:clamp(14px,.95vw,17px)}
+.ley li{display:flex;align-items:center;gap:10px}
+.ley svg,.ley img{flex:0 0 26px;width:26px;height:26px}
+.cuenta{position:fixed;right:max(3.2vw,18px);top:clamp(18px,4.2vh,46px);text-align:right;pointer-events:none;color:var(--soft);text-shadow:0 1px 10px rgba(23,17,43,.9)}
+.cuenta b{font-family:Poppins,system-ui,sans-serif;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.cuenta .anio{font:500 clamp(20px,1.7vw,30px)/1 Poppins,system-ui,sans-serif;color:var(--peach)}
+.cuenta .anio b{font-size:clamp(46px,4.8vw,86px);letter-spacing:-.03em;margin-left:.12em}
+.cuenta div+div{margin-top:.35em;font-size:clamp(16px,1.15vw,21px)}
+.cuenta div+div b{font-size:1.35em;margin-right:.25em}
+.barra{position:fixed;left:max(3.2vw,18px);right:max(3.2vw,18px);bottom:clamp(14px,3vh,30px);display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.barra input{flex:1 1 220px;accent-color:var(--coral);height:28px}
+button{font:600 15px "Nunito Sans",system-ui,sans-serif;color:var(--ink);background:#33285a;border:1px solid #5a4690;border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer;white-space:nowrap}
+button:hover{background:#40326e}
+button:focus-visible,input:focus-visible,#bosque:focus-visible{outline:2px solid var(--peach);outline-offset:2px}
+button.on{background:var(--coral);border-color:var(--coral);color:#2a0f1a}
+#play{min-width:112px}
+.ayuda{flex:1 1 100%;margin:0;font-size:14px;color:var(--soft);text-align:center}
+#rotulos span{position:fixed;left:0;top:0;font:700 clamp(15px,1.15vw,21px) Poppins,system-ui,sans-serif;color:var(--peach);text-shadow:0 0 8px #17112b,0 0 3px #17112b;pointer-events:none;will-change:transform}
+#aviso{position:fixed;inset:0;display:grid;place-items:center;padding:8vw;text-align:center;font-size:20px;background:var(--bg)}
+#aviso[hidden]{display:none}
+@media(max-width:900px),(max-height:620px){.texto{width:min(60vw,340px)}.texto p.extra,.ley,.ayuda{display:none}}
+@media(max-width:640px){.texto p{display:none}.texto{width:auto}.cuenta div+div{font-size:14px}}
+</style>
+</head>
+<body>
+<canvas id="bosque" tabindex="0" role="img"></canvas>
+<div class="velo"></div>
+<div id="rotulos" aria-hidden="true"></div>
+<div class="texto">
+  <h1>La plaga en 3D</h1>
+  <p>Cada columna es una celda del autómata y su altura es la densidad de escarabajos <b>π</b>.</p>
+  <p class="extra" id="reparto"></p>
+  <ul class="ley" id="ley"></ul>
+</div>
+<div class="cuenta">
+  <div class="anio">Año<b id="n-anio">0</b></div>
+  <div><b id="n-inf">0</b><span id="n-que">celdas infestadas</span></div>
+  <div><b id="n-pob">0</b>Σπ, densidad total</div>
+</div>
+<div class="barra">
+  <button id="play" type="button">Pausar</button>
+  <input id="anio" type="range" min="0" value="0" step="1" aria-label="Año">
+  <button id="auto" type="button" aria-pressed="true">Cámara automática</button>
+  <button id="arriba" type="button" aria-pressed="false">Desde arriba</button>
+  <p class="ayuda">Arrastra para girar · rueda para acercar · botón derecho para mover · ← → un año · espacio pausa</p>
+</div>
+<div id="aviso" hidden></div>
+
+<script>
+'use strict';
+const D = /*DATOS*/null/*FIN*/;
+if (!D) { document.getElementById('aviso').textContent = 'Esta es la plantilla, sin datos. La página se arma con scripts/bosque3d.py.'; document.getElementById('aviso').hidden = false; throw new Error('plantilla sin datos'); }
+
+const A = D.anios, F = D.filas, C = D.cols, N = F*C, NIVELES = 240;
+const $ = id => document.getElementById(id);
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
+const coma = (x, d) => x.toFixed(d).replace('.', ',');
+
+/* ---------- colores: los de la vista en la terminal (src/vista.c) ---------- */
+const PINO = ['#349648', '#1f7a5a'], CLASE = ['#ebe15a', '#f5aa32', '#eb6923', '#d72828', '#8c143c'], TUVO = '#7c644c';
+const SUELO = ['#2f5a3c', '#47764a'];
+const lineal = h => [1, 3, 5].map(k => Math.pow(parseInt(h.slice(k, k + 2), 16)/255, 2.2));
+
+/* ---------- el escarabajo de la presentación, dibujado en un lienzo ---------- */
+function escarabajo(ctx, x, y, s) {
+  const pal = {cuerpo:'#8c4b37', oscuro:'#57302a', estria:'#5a2e25', sutura:'#ffc48a', pata:'#a0654f'};
+  ctx.save(); ctx.translate(x, y);
+  const w = s*0.52;
+  ctx.strokeStyle = pal.pata; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, s*0.06);
+  const yPatas = [-0.12, 0.05, 0.22], frente = [-0.55, 0, 0.5];
+  for (let k = 0; k < 3; k++) for (const lado of [-1, 1]) {
+    const b = frente[k], x0 = lado*w*0.42, y0 = s*yPatas[k], x1 = x0 + lado*s*0.30, y1 = y0 + s*b*0.35;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1 + lado*s*0.15, y1 + s*(0.18 + b*0.25)); ctx.stroke();
+  }
+  ctx.lineWidth = Math.max(0.8, s*0.035); ctx.fillStyle = pal.pata;
+  for (const lado of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(lado*s*0.06, -s*0.5); ctx.quadraticCurveTo(lado*s*0.11, -s*0.66, lado*s*0.21, -s*0.72); ctx.stroke();
+    ctx.beginPath(); ctx.arc(lado*s*0.21, -s*0.72, Math.max(1.2, s*0.05), 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = pal.oscuro; ctx.beginPath(); ctx.ellipse(0, -s*0.45, s*0.13, s*0.1, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = pal.cuerpo; ctx.beginPath(); ctx.ellipse(0, -s*0.24, w*0.46, s*0.17, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, s*0.17, w*0.5, s*0.33, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = pal.estria; ctx.lineWidth = Math.max(0.6, s*0.022);
+  for (const dx of [-0.3, -0.15, 0.15, 0.3]) { ctx.beginPath(); ctx.moveTo(dx*w, -s*0.04); ctx.lineTo(dx*w*0.85, s*0.4); ctx.stroke(); }
+  ctx.strokeStyle = pal.sutura; ctx.lineWidth = Math.max(0.8, s*0.03);
+  ctx.beginPath(); ctx.moveTo(0, -s*0.07); ctx.lineTo(0, s*0.47); ctx.stroke();
+  ctx.restore();
+}
+function lienzoEscarabajo() {
+  const nuevo = () => { const c = document.createElement('canvas'); c.width = c.height = 256; return [c, c.getContext('2d', {willReadFrequently: true})]; };
+  const [dibujo, d] = nuevo(), [silueta, s] = nuevo(), [c, x] = nuevo();
+  escarabajo(d, 128, 142, 150);
+  s.drawImage(dibujo, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#fff0dc'; s.fillRect(0, 0, 256, 256);
+  for (const [n, radio, a] of [[24, 9, .10], [24, 5, 1]]) { x.globalAlpha = a; for (let k = 0; k < n; k++) x.drawImage(silueta, Math.cos(k*2*Math.PI/n)*radio, Math.sin(k*2*Math.PI/n)*radio); }
+  x.globalAlpha = 1; x.drawImage(dibujo, 0, 0);          // borde claro: se distingue sobre el bosque
+  return c;
+}
+
+/* ---------- los datos: un byte por celda y año, 0 o 1..240 ---------- */
+async function leerMapas() {
+  const z = Uint8Array.from(atob(D.mapas), c => c.charCodeAt(0));
+  const r = new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate')));
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+/* Franja (proceso o hebra) de la fila k al repartir `filas` entre n: reparto_filas en src/bsp_sim.c. */
+function franja(filas, n, k) {
+  n = Math.min(n, filas);
+  const base = Math.floor(filas/n), resto = filas % n, corte = resto*(base + 1);
+  return k < corte ? Math.floor(k/(base + 1)) : resto + Math.floor((k - corte)/base);
+}
+const P = D.procesos, HUECO = P > 1 ? 2.2 : 0, R3 = Math.sqrt(3);
+const proceso = [], hebra = [], inicioP = [];
+for (let f = 0; f < F; f++) { proceso.push(franja(F, P, f)); if (inicioP[proceso[f]] === undefined) inicioP[proceso[f]] = f; }
+for (let f = 0; f < F; f++) { const p = proceso[f], n = proceso.filter(q => q === p).length; hebra.push(D.dinamico ? 0 : franja(n, D.hebras, f - inicioP[p])); }
+/* Hexágonos de lado 1 con las columnas impares medio paso más abajo, como en el programa. */
+const xCelda = c => 1.5*(c - (C - 1)/2);
+const zCelda = (f, c) => R3*(f + (c & 1)/2 - (F - 0.5)/2) + HUECO*(proceso[f] - (P - 1)/2);
+const ANCHO = 1.5*C + 0.5, LARGO = R3*(F + 0.5) + HUECO*(P - 1), ALTO = 8, FONDO = 3;
+
+/* ---------- matrices (por columnas) ---------- */
+const resta = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], punto = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const cruz = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unidad = a => { const l = Math.hypot(...a) || 1; return a.map(x => x/l); };
+function mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c*4 + r] += a[k*4 + r]*b[c*4 + k]; return o; }
+const perspectiva = (t, asp, n, f, dx, dy) => [1/(t*asp),0,0,0, 0,1/t,0,0, -dx,-dy,(f+n)/(n-f),-1, 0,0,2*f*n/(n-f),0];
+const ortogonal = (r, n, f) => [1/r,0,0,0, 0,1/r,0,0, 0,0,2/(n-f),0, 0,0,(f+n)/(n-f),1];
+function mirar(ojo, centro) { const z = unidad(resta(ojo, centro)), x = unidad(cruz([0,1,0], z)), y = cruz(z, x);
+  return {m: [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -punto(x,ojo),-punto(y,ojo),-punto(z,ojo),1], x, y, z}; }
+
+/* ---------- sombreadores ---------- */
+const CABEZA = `#version 300 es
+precision highp float; precision highp int; precision highp usampler2D; precision highp sampler2DShadow;
+`;
+const VERTICE = CABEZA + `
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec2 aMat;
+layout(location=3) in vec4 aCelda;    // x, z, fila, columna
+layout(location=4) in vec4 aAzar;     // giro, tamaño, tono del pino, tono del suelo
+uniform mat4 uVP, uSombraVP;
+uniform usampler2D uA, uB;            // año a y año a + 1 de cada celda: (nivel 0..240, 1 tuvo y ya no | 2 llegaron este año)
+uniform float uT, uAlto, uFondo, uReloj;
+uniform vec3 uPino[2], uClase[5], uTuvo, uSuelo[2];
+out vec3 vN, vW, vCol; out vec4 vS; out vec4 vM;
+int clase(uint n) { return n <= 48u ? 0 : n <= 96u ? 1 : n <= 144u ? 2 : n <= 180u ? 3 : 4; }
+`;
+const V_SUELO = VERTICE + `
+vec3 piso(uvec2 e, vec3 s) {
+  vec3 c = e.r > 0u ? uClase[clase(e.r)] : (e.g & 1u) != 0u ? mix(s, uTuvo, .6) : s;
+  return (e.g & 2u) != 0u ? mix(c, vec3(1.), .7) : c;
+}
+void main() {
+  ivec2 q = ivec2(aCelda.w, aCelda.z);
+  uvec2 a = texelFetch(uA, q, 0).rg, b = texelFetch(uB, q, 0).rg;
+  float h = uAlto*mix(float(a.r), float(b.r), uT)/240.;
+  vec3 s = uSuelo[int(aAzar.w)]*(.9 + .2*aAzar.z);
+  vW = vec3(aCelda.x + aPos.x, mix(-uFondo, h + aMat.x, aPos.y), aCelda.y + aPos.z);
+  vN = aNor; vCol = mix(piso(a, s), piso(b, s), uT);
+  vM = vec4(aMat.y, h, mix(min(float(a.r), 1.), min(float(b.r), 1.), uT), 0.);
+  vS = uSombraVP*vec4(vW, 1.);
+  gl_Position = uVP*vec4(vW, 1.);
+}`;
+const V_PINO = VERTICE + `
+vec3 copa(uvec2 e) { return e.r > 0u ? uClase[clase(e.r)] : (e.g & 1u) != 0u ? uTuvo : uPino[int(aAzar.w)]; }   // un verde por hebra
+void main() {
+  ivec2 q = ivec2(aCelda.w, aCelda.z);
+  uvec2 a = texelFetch(uA, q, 0).rg, b = texelFetch(uB, q, 0).rg;
+  float h = uAlto*mix(float(a.r), float(b.r), uT)/240.;
+  float seco = mix(float(a.g & 1u), float(b.g & 1u), uT);        // los que tuvieron plaga quedan más flacos
+  mat2 r = mat2(cos(aAzar.x), sin(aAzar.x), -sin(aAzar.x), cos(aAzar.x));
+  vec3 l = aPos*aAzar.y; l.xz = r*l.xz*mix(1., .5, seco*aMat.x);
+  float brisa = l.y*l.y*.012;
+  l.x += brisa*sin(uReloj*1.2 + aCelda.x*.22 + aCelda.y*.13); l.z += brisa*cos(uReloj*.9 + aCelda.x*.17);
+  vW = vec3(aCelda.x, h, aCelda.y) + l;
+  vN = vec3(r*aNor.xz, aNor.y).xzy;
+  vec3 c = mix(copa(a), copa(b), uT)*(.84 + .34*aAzar.z);
+  vCol = aMat.x > .5 ? c : vec3(.10, .052, .034);
+  vM = vec4(aMat.y, h, aMat.x*mix(min(float(a.r), 1.), min(float(b.r), 1.), uT), 1.);
+  vS = uSombraVP*vec4(vW, 1.);
+  gl_Position = uVP*vec4(vW, 1.);
+}`;
+const F_NADA = CABEZA + `void main() {}`;
+const F_SOLIDO = CABEZA + `
+in vec3 vN, vW, vCol; in vec4 vS; in vec4 vM; out vec4 o;
+uniform sampler2DShadow uSombra; uniform vec3 uSol, uOjo; uniform float uPaso, uFondo, uConSombra;
+float sombra() {
+  if (uConSombra < .5) return 1.;
+  vec3 q = vS.xyz/vS.w*.5 + .5;
+  if (any(lessThan(q, vec3(0.))) || any(greaterThan(q, vec3(1.)))) return 1.;
+  float s = 0.;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) s += texture(uSombra, vec3(q.xy + vec2(i, j)*uPaso, q.z - .0009));
+  return s/9.;
+}
+void main() {
+  vec3 n = normalize(vN), c = vCol; float brillo = vM.z;
+  if (vM.w > .5) c *= mix(.55, 1.12, vM.x);                                                   // pino: más oscuro por dentro
+  else if (n.y > .3) c *= mix(.55, 1., smoothstep(.05, .8, vM.x));                            // suelo: el pino lo oscurece
+  else if (vW.y < 0.) { c = mix(vec3(.030, .016, .022), vec3(.17, .088, .062), (vW.y + uFondo)/uFondo); brillo = 0.; }   // canto de tierra
+  else c *= mix(.42, .95, clamp(vW.y/max(vM.y, .05), 0., 1.));                                // columna: más oscura abajo
+  float d = dot(n, uSol), luz = vM.w > .5 ? max((d + .3)/1.3, 0.) : max(d, 0.);
+  vec3 ambiente = mix(vec3(.34, .20, .25), vec3(.50, .46, .82), n.y*.5 + .5);
+  vec3 r = c*(ambiente + vec3(2.9, 1.95, 1.25)*luz*sombra()) + c*brillo*.20;
+  r = 1. - exp(-r*1.25);
+  o = vec4(pow(r, vec3(1./2.2)), 1.);
+}`;
+const V_CIELO = CABEZA + `
+out vec2 vP; void main() { vP = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2)*2. - 1.; gl_Position = vec4(vP, 1., 1.); }`;
+const F_CIELO = CABEZA + `
+in vec2 vP; out vec4 o; uniform vec3 uFrente, uDer, uArr, uSolCielo;
+float azar(vec2 p) { uvec2 q = uvec2(ivec2(p))*uvec2(1597334673u, 3812015801u); return float(((q.x ^ q.y)*1597334673u) >> 8)/16777216.; }
+float ruido(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
+  return mix(mix(azar(i), azar(i + vec2(1,0)), f.x), mix(azar(i + vec2(0,1)), azar(i + vec2(1,1)), f.x), f.y); }
+float cerros(vec2 c, float k) { return ruido(c*k)*.6 + ruido(c*k*2.7 + 9.)*.28 + ruido(c*k*7.1 + 3.)*.12; }
+void main() {
+  vec3 d = normalize(uFrente + vP.x*uDer + vP.y*uArr); float e = d.y;
+  float cerca = max(dot(normalize(d.xz), normalize(uSolCielo.xz)), 0.);
+  vec3 alto = vec3(.090, .067, .169), medio = mix(vec3(.27, .16, .40), vec3(.45, .20, .42), cerca), bajo = mix(vec3(.55, .28, .45), vec3(1., .66, .46), cerca*cerca);
+  vec3 c = mix(bajo, medio, smoothstep(0., .22, e)); c = mix(c, alto, smoothstep(.12, .62, e));
+  float s = dot(d, uSolCielo);
+  c += vec3(1., .55, .32)*pow(max(s, 0.), 60.)*.45;
+  c = mix(c, mix(vec3(1., .60, .46), vec3(1., .89, .65), smoothstep(.0, .13, e)), smoothstep(.99735, .99775, s));
+  if (e > .16) { vec2 g = vec2(atan(d.z, d.x)*70., e*90.); float a = azar(floor(g)); c += step(.985, a)*smoothstep(.42, 0., length(fract(g) - .5))*.8*smoothstep(.16, .5, e); }
+  vec2 r = normalize(d.xz);
+  float h1 = .012 + .085*cerros(r + 5., 3.1), h2 = .050*cerros(r + 11., 5.3);
+  c = mix(c, mix(vec3(.36, .20, .42), vec3(.62, .33, .45), cerca*cerca), smoothstep(.0012, -.0012, e - h1));
+  c = mix(c, mix(vec3(.20, .12, .30), vec3(.33, .17, .33), cerca), smoothstep(.0012, -.0012, e - h2));
+  c = mix(c, vec3(.105, .078, .195), smoothstep(.02, -.20, e)); c = mix(c, vec3(.070, .051, .133), smoothstep(-.2, -.9, e));
+  o = vec4(c + (azar(gl_FragCoord.xy) - .5)/255., 1.);
+}`;
+const V_BICHO = CABEZA + `
+layout(location=0) in vec2 aPos; layout(location=3) in vec4 aCelda; layout(location=4) in vec4 aAzar;
+uniform mat4 uVP; uniform usampler2D uA, uB; uniform float uT, uAlto, uReloj, uTam; uniform vec3 uX, uY, uZ; out vec2 vUV; out float vK;
+void main() {
+  ivec2 q = ivec2(aCelda.w, aCelda.z);
+  uvec2 a = texelFetch(uA, q, 0).rg, b = texelFetch(uB, q, 0).rg;
+  float llego = float((a.g >> 1) & 1u), llega = float((b.g >> 1) & 1u);
+  float h = uAlto*mix(float(a.r), float(b.r), uT)/240.;
+  vK = max(llega*smoothstep(.1, .55, uT), llego*(1. - smoothstep(.45, 1., uT)));      // baja al pino en el año en que llega y luego desaparece
+  float vuelo = llega*(1. - llego)*(1. - smoothstep(.1, 1., uT))*6. + .12*sin(uReloj*3. + aAzar.x*5.);
+  float g = (aAzar.z - .5)*1.6; vec2 p = mat2(cos(g), sin(g), -sin(g), cos(g))*aPos*uTam*vK;
+  vec3 w = vec3(aCelda.x, h + 2.75*aAzar.y + uTam*.55 + vuelo, aCelda.y) + uX*p.x + uY*p.y;
+  vUV = aPos*.5 + .5; gl_Position = uVP*vec4(w, 1.);
+  vec4 d = uVP*vec4(w + uZ*min(3.*uTam*uTam, .6*gl_Position.w), 1.); gl_Position.z = d.z/d.w*gl_Position.w;      // sólo la profundidad: los pinos vecinos no lo tapan
+  if (vK <= .01) gl_Position = vec4(2., 2., 2., 1.);
+}`;
+const F_BICHO = CABEZA + `in vec2 vUV; in float vK; out vec4 o; uniform sampler2D uBicho; void main() { o = texture(uBicho, vUV)*vK; }`;
+
+/* ---------- mallas: 8 números por vértice (posición, normal, material) ---------- */
+function malla() {
+  const v = [];
+  const tri = (a, b, c, ma, mb, mc, n) => { n = n || unidad(cruz(resta(b, a), resta(c, a))); [[a, ma], [b, mb], [c, mc]].forEach(([p, m]) => v.push(...p, ...n, ...m)); };
+  return {v, tri, cuad: (a, b, c, d, ma, mb, mc, md, n) => { tri(a, b, c, ma, mb, mc, n); tri(a, c, d, ma, mc, md, n); }};
+}
+/* Hexágono: y = 0 es el fondo e y = 1 la tapa (el sombreador la sube); material: (desnivel del borde, distancia al centro). */
+function mallaSuelo() {
+  const m = malla(), e = k => [Math.cos(k*Math.PI/3), Math.sin(k*Math.PI/3)], r1 = .87, r2 = .975, b = -.10;
+  for (let k = 0; k < 6; k++) {
+    const [x0, z0] = e(k), [x1, z1] = e(k + 1), n = unidad([x0 + x1, 0, z0 + z1]);
+    m.tri([0,1,0], [x1*r1,1,z1*r1], [x0*r1,1,z0*r1], [0,0], [0,r1], [0,r1], [0,1,0]);
+    m.cuad([x0*r1,1,z0*r1], [x1*r1,1,z1*r1], [x1*r2,1,z1*r2], [x0*r2,1,z0*r2], [0,1], [0,1], [b,1], [b,1], unidad([n[0], .95, n[2]]));
+    m.cuad([x0*r2,1,z0*r2], [x1*r2,1,z1*r2], [x1*r2,0,z1*r2], [x0*r2,0,z0*r2], [b,1], [b,1], [0,1], [0,1], n);
+  }
+  return m.v;
+}
+/* Pino: tres conos y un tronco; material: (1 copa | 0 tronco, luz: 0 adentro, 1 afuera). */
+function mallaPino() {
+  const m = malla(), S = 7, giro = (k, r, y) => [Math.cos(k*2*Math.PI/S)*r, y, Math.sin(k*2*Math.PI/S)*r];
+  [[.42, .80, 1.55], [1.02, .62, 2.05], [1.62, .42, 2.62]].forEach(([y, r, punta], t) => { for (let k = 0; k < S; k++) {
+    const g = t*.45, r0 = r*(k % 2 ? 1 : .90), r1 = r*((k + 1) % 2 ? 1 : .90);
+    m.tri(giro(k + g, r0, y), [0, punta, 0], giro(k + 1 + g, r1, y), [1, .25 + t*.12], [1, 1], [1, .25 + t*.12]);
+  } });
+  for (let k = 0; k < 5; k++) { const p = (q, y) => [Math.cos(q*.4*Math.PI)*.11, y, Math.sin(q*.4*Math.PI)*.11];
+    m.cuad(p(k, 0), p(k, .6), p(k + 1, .6), p(k + 1, 0), [0,.6], [0,.4], [0,.4], [0,.6]); }
+  return m.v;
+}
+
+/* ---------- la escena ---------- */
+async function empezar() {
+  const cv = $('bosque');
+  cv.setAttribute('aria-label', `Bosque de ${F} por ${C} celdas en 3D: la plaga avanza durante ${A} años`);
+  const gl = cv.getContext('webgl2', {antialias: true, alpha: false, powerPreference: 'high-performance'});
+  if (!gl || typeof DecompressionStream === 'undefined') throw new Error('Este navegador no tiene lo necesario para el 3D (WebGL2). Prueba con Chrome, Edge o Firefox actualizados.');
+  const mapas = await leerMapas();
+  if (mapas.length !== (A + 1)*N) throw new Error('Los datos de la página están incompletos.');
+
+  const azar = i => { let x = Math.imul(i + 1, 0x9E3779B1); x ^= x >>> 15; x = Math.imul(x, 0x85EBCA77); x ^= x >>> 13; return (x >>> 0)/4294967296; };
+  const inst = new Float32Array(N*8), primero = new Int32Array(N).fill(1 << 30);
+  for (let f = 0; f < F; f++) for (let c = 0; c < C; c++) { const i = f*C + c;
+    inst.set([xCelda(c), zCelda(f, c), f, c, azar(i*4)*2*Math.PI, .84 + .32*azar(i*4 + 1), azar(i*4 + 2), (proceso[f]*D.hebras + hebra[f]) % 2], i*8); }
+  for (let a = A; a >= 0; a--) for (let i = 0; i < N; i++) if (mapas[a*N + i]) primero[i] = a;
+
+  function programa(vs, fs) {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h);
+      if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; for (let k = 0; k < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); k++) { const n = gl.getActiveUniform(p, k).name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n); }
+    return {p, u};
+  }
+  const prog = {suelo: programa(V_SUELO, F_SOLIDO), pino: programa(V_PINO, F_SOLIDO), sueloS: programa(V_SUELO, F_NADA), pinoS: programa(V_PINO, F_NADA),
+                cielo: programa(V_CIELO, F_CIELO), bicho: programa(V_BICHO, F_BICHO)};
+  const bInst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bInst); gl.bufferData(gl.ARRAY_BUFFER, inst, gl.STATIC_DRAW);
+  function objeto(v, partes) {
+    const vao = gl.createVertexArray(), b = gl.createBuffer(), paso = partes.reduce((s, x) => s + x, 0);
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    partes.reduce((o, n, k) => { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, gl.FLOAT, false, paso*4, o*4); return o + n; }, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bInst);
+    for (const k of [3, 4]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 32, (k - 3)*16); gl.vertexAttribDivisor(k, 1); }
+    return {vao, n: v.length/paso};
+  }
+  const suelo = objeto(mallaSuelo(), [3, 3, 2]), pino = objeto(mallaPino(), [3, 3, 2]), bicho = objeto([-1,-1, 1,-1, 1,1, -1,-1, 1,1, -1,1], [2]), vacio = gl.createVertexArray();
+
+  /* Dos texturas chicas: el año que se ve y el siguiente. */
+  function textura(unidadTex) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unidadTex); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8UI, C, F); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); return {anio: -1, u: unidadTex}; }
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const texA = textura(0), texB = textura(1), estado = new Uint8Array(N*2);
+  function subir(t, a) { if (t.anio === a) return; t.anio = a;
+    for (let i = 0, k = a*N; i < N; i++, k++) { const x = mapas[k]; estado[2*i] = x; estado[2*i + 1] = x ? (a > 0 && !mapas[k - N] ? 2 : 0) : (primero[i] < a ? 1 : 0); }
+    gl.activeTexture(gl.TEXTURE0 + t.u); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, C, F, gl.RG_INTEGER, gl.UNSIGNED_BYTE, estado); }
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  const dibujoBicho = lienzoEscarabajo(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, dibujoBicho); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+
+  /* Mapa de sombras. */
+  const TAM = 2048, fbo = gl.createFramebuffer(), texS = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texS); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, TAM, TAM);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texS, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  /* Lo que no cambia de un cuadro a otro. */
+  for (const k of ['suelo', 'pino', 'sueloS', 'pinoS', 'bicho']) { const {p, u} = prog[k]; gl.useProgram(p);
+    gl.uniform1i(u.uA, 0); gl.uniform1i(u.uB, 1); if (u.uSombra) gl.uniform1i(u.uSombra, 2); if (u.uBicho) gl.uniform1i(u.uBicho, 3);
+    gl.uniform1f(u.uAlto, ALTO); if (u.uFondo) gl.uniform1f(u.uFondo, FONDO); if (u.uPaso) gl.uniform1f(u.uPaso, 1/TAM);
+    if (u.uPino) gl.uniform3fv(u.uPino, PINO.flatMap(lineal)); if (u.uClase) gl.uniform3fv(u.uClase, CLASE.flatMap(lineal));
+    if (u.uTuvo) gl.uniform3fv(u.uTuvo, lineal(TUVO)); if (u.uSuelo) gl.uniform3fv(u.uSuelo, SUELO.flatMap(lineal)); }
+
+  /* ---------- cámara ---------- */
+  const AZ0 = .55, T = Math.tan(17*Math.PI/180), RADIO = Math.max(12, Math.hypot(ANCHO, LARGO)/2);
+  const SOL_AZ = AZ0 + Math.PI - .16, rumbo = (az, el) => [Math.sin(az)*Math.cos(el), Math.sin(el), Math.cos(az)*Math.cos(el)];
+  const SOL = rumbo(SOL_AZ - .95, 34*Math.PI/180), SOL_CIELO = rumbo(SOL_AZ, 4.3*Math.PI/180);
+  /* Hasta dónde llega la plaga cada año, suavizado: la cámara se aleja con ella. */
+  const alcance = new Float32Array(A + 1), cx = new Float32Array(A + 1), cz = new Float32Array(A + 1);
+  for (let a = 0, r = 0; a <= A; a++) { let sx = 0, sz = 0, n = 0;
+    for (let i = 0; i < N; i++) if (mapas[a*N + i]) { sx += inst[i*8]; sz += inst[i*8 + 1]; n++; }
+    cx[a] = n ? sx/n : a ? cx[a-1] : 0; cz[a] = n ? sz/n : a ? cz[a-1] : 0;
+    for (let i = 0; i < N; i++) if (mapas[a*N + i]) r = Math.max(r, Math.hypot(inst[i*8] - cx[a], inst[i*8 + 1] - cz[a]));
+    alcance[a] = r; }
+  const suave = v => v.map((_, a) => { let s = 0, n = 0; for (let k = Math.max(0, a - 9); k <= Math.min(A, a + 9); k++) { s += v[k]; n++; } return s/n; });
+  const alc = suave(alcance), mx = suave(cx), mz = suave(cz), en = (v, x) => { const k = Math.min(A - 1, Math.floor(x)); return A ? v[k] + (v[k + 1] - v[k])*(x - k) : v[0]; };
+  /* Distancia y corrimiento vertical con que cabe el mapa entero, entre el borde de arriba y los controles. */
+  const ABAJO = .27, ARRIBA = .16;
+  function encuadre(el) { const s = RADIO*Math.sin(el)/T, c = RADIO*Math.cos(el), b = 2*s/(2 - ABAJO - ARRIBA);
+    const d = Math.max(b/2 + Math.sqrt(b*b/4 + c*c), RADIO/(T*asp*.86)); return {d, dy: s/(d - c) - (1 - ABAJO)}; }
+  const meta = {az: AZ0, el: .24, d: 20, x: 0, y: 2, z: 0, dy: 0}, cam = {};
+  let modo = 'auto', giro = AZ0, asp = 16/9;
+  /* Parte al ras de los pinos, junto al foco, se eleva y aleja a medida que la plaga crece y termina con el mapa entero. */
+  const rFinal = Math.max(alc[A], RADIO*.45);
+  function automatica() { const cierre = A ? limitar((pos/A - .85)/.15, 0, 1) : 1, k = Math.max(cierre, limitar(en(alc, pos)/rFinal, 0, 1)), s = k*k*(3 - 2*k); meta.el = .13 + .47*Math.pow(k, .75);
+    const q = encuadre(.60); meta.d = 21 + (q.d - 21)*k; meta.dy = q.dy*s; meta.az = giro;
+    meta.x = en(mx, pos)*(1 - s); meta.z = en(mz, pos)*(1 - s); meta.y = 3.4*(1 - s); }
+  function cenital() { meta.el = 1.53; meta.dy = (ABAJO - .06)/2; meta.d = Math.max(LARGO/2/(T*(1 - (ABAJO + .06)/2)), ANCHO/2/(T*asp*.6)); meta.x = meta.z = meta.y = 0; meta.az = Math.round(cam.az/(2*Math.PI))*2*Math.PI; }
+
+  /* ---------- controles ---------- */
+  let pos = quieto ? A : 0, corre = !quieto && A > 0;
+  const POR_SEGUNDO = 5;                                // años por segundo
+  const inicial = /anio=(\d+)/.exec(location.hash); if (inicial) { pos = limitar(+inicial[1], 0, A); corre = false; }
+  $('anio').max = A;
+  let mostrado = -1;
+  function cuenta() { const a = Math.round(pos); if (a === mostrado) return; mostrado = a;
+    $('anio').value = a; $('n-anio').textContent = a; $('n-inf').textContent = D.inf[a]; $('n-que').textContent = D.inf[a] === 1 ? 'celda infestada' : 'celdas infestadas'; $('n-pob').textContent = coma(D.pob[a], 1); }
+  function boton() { $('play').textContent = corre ? 'Pausar' : pos >= A ? 'Repetir' : 'Reproducir'; $('play').classList.toggle('on', corre); }
+  function camara(m) { modo = m; if (m === 'auto') giro = meta.az; for (const k of ['auto', 'arriba']) { $(k).classList.toggle('on', m === k); $(k).setAttribute('aria-pressed', m === k); } }
+  function tocar(si) { if (si && pos >= A) pos = 0; if (!si) pos = Math.round(pos); corre = si; boton(); cuenta(); }
+  function irA(a) { pos = limitar(a, 0, A); corre = false; boton(); cuenta(); }
+  $('play').onclick = () => tocar(!corre);
+  $('anio').oninput = () => irA(+$('anio').value);
+  $('auto').onclick = () => camara(modo === 'auto' ? 'libre' : 'auto');
+  $('arriba').onclick = () => camara(modo === 'arriba' ? 'auto' : 'arriba');
+  addEventListener('keydown', e => { if (e.target.id === 'anio' && e.key.startsWith('Arrow')) return;
+    const k = {ArrowRight: () => irA(Math.round(pos) + 1), ArrowLeft: () => irA(Math.round(pos) - 1), Home: () => irA(0), End: () => irA(A)}[e.key]
+      || (e.key === ' ' && e.target.tagName !== 'BUTTON' ? () => tocar(!corre) : null);
+    if (k) { e.preventDefault(); k(); } });
+  const dedos = new Map(); let separacion = 0;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); dedos.set(e.pointerId, [e.clientX, e.clientY]); cv.classList.add('arrastra'); separacion = 0; });
+  cv.addEventListener('pointermove', e => { const p = dedos.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+    camara('libre');
+    if (dedos.size === 2) { const [a, b] = [...dedos.values()], s = Math.hypot(a[0] - b[0], a[1] - b[1]); if (separacion) meta.d = limitar(meta.d*separacion/s, 9, RADIO*4); separacion = s; return; }
+    if (e.shiftKey || e.buttons === 2) { const k = meta.d*2*T/innerHeight, s = Math.sin(meta.az), c = Math.cos(meta.az), v = dy/Math.max(.35, Math.sin(meta.el));   // mover el centro
+      meta.x = limitar(meta.x - k*(dx*c + v*s), -ANCHO/2, ANCHO/2); meta.z = limitar(meta.z + k*(dx*s - v*c), -LARGO/2, LARGO/2); return; }
+    meta.az -= dx*.005; meta.el = limitar(meta.el + dy*.005, .06, 1.53); });
+  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { dedos.delete(e.pointerId); separacion = 0; if (!dedos.size) cv.classList.remove('arrastra'); });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('wheel', e => { e.preventDefault(); camara('libre'); meta.d = limitar(meta.d*Math.exp(e.deltaY*.0011), 9, RADIO*4); }, {passive: false});
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); avisar('El navegador soltó la tarjeta gráfica. Recarga la página para seguir.'); });
+
+  /* ---------- textos ---------- */
+  $('reparto').innerHTML = (P > 1 ? `Los bloques <b>P0</b> a <b>P${P - 1}</b> son las filas que calcula cada proceso BSP${D.hebras > 1 && !D.dinamico ? `; los dos verdes, las filas de sus ${D.hebras} hebras` : ''}. ` : D.hebras > 1 && !D.dinamico ? `Las franjas <b>H0</b> a <b>H${D.hebras - 1}</b> son las filas que calcula cada hebra. ` : '')
+    + `Datos: una corrida de nuestro programa en C, ${F}\u00a0×\u00a0${C} celdas y ${A}\u00a0años.`;
+  const arbol = (c, der = c) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#6b4a3a" d="M11 19h2v4h-2z"/><path fill="${c}" d="M12 1v19H4.5l4.1-5.4h-3L9.6 9H7z"/><path fill="${der}" d="M12 1l5 8h-2.6l4 5.6h-3l4.1 5.4H12z"/></svg>`;
+  $('ley').innerHTML = [[arbol(...PINO), 'sin escarabajos'], ...['π hasta 0,2', '0,2 a 0,4', '0,4 a 0,6', '0,6 a 0,75', 'más de 0,75'].map((t, k) => [arbol(CLASE[k]), t]),
+    [`<img alt="" src="${dibujoBicho.toDataURL()}">`, 'llegaron este año'], [arbol(TUVO), 'tuvo y ya no']].map(([i, t]) => `<li>${i}<span>${t}</span></li>`).join('');
+  const zonas = P > 1 ? proceso : D.hebras > 1 && !D.dinamico ? hebra : [];           // con un solo proceso, las franjas son las hebras
+  const rotulos = zonas.length ? Array.from({length: zonas[F - 1] + 1}, (_, n) => { const s = document.createElement('span'); s.textContent = (P > 1 ? 'P' : 'H') + n; $('rotulos').append(s);
+    return {s, z: (zCelda(zonas.indexOf(n), 0) + zCelda(zonas.lastIndexOf(n), 0))/2}; }) : [];
+
+  /* ---------- dibujo ---------- */
+  const calidad = [[1, 1], [.8, 1], [.66, 1], [.5, 0]]; let nivel = 0, medidos = [], desde = 0;    // (resolución, sombras): baja sola si el equipo no alcanza
+  function tamano() { const e = Math.min(devicePixelRatio || 1, 1.5)*calidad[nivel][0], w = Math.max(1, Math.round(innerWidth*e)), h = Math.max(1, Math.round(innerHeight*e));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } asp = innerWidth/innerHeight; }
+  function escena(ps, pp, vp, vps, reloj) {
+    for (const [pr, ob] of [[ps, suelo], [pp, pino]]) { gl.useProgram(pr.p); gl.uniformMatrix4fv(pr.u.uVP, false, vp); if (pr.u.uSombraVP) gl.uniformMatrix4fv(pr.u.uSombraVP, false, vps);
+      gl.uniform1f(pr.u.uT, frac); if (pr.u.uReloj) gl.uniform1f(pr.u.uReloj, reloj); if (pr.u.uSol) gl.uniform3fv(pr.u.uSol, SOL); if (pr.u.uConSombra) gl.uniform1f(pr.u.uConSombra, calidad[nivel][1]);
+      gl.bindVertexArray(ob.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, ob.n, N); }
+  }
+  let frac = 0;
+  function dibujar(reloj) {
+    tamano();
+    const a = Math.min(A, Math.floor(pos)), t = pos - a; frac = t*t*(3 - 2*t);
+    subir(texA, a); subir(texB, Math.min(A, a + 1));
+    const centro = [cam.x, cam.y, cam.z], r = rumbo(cam.az, cam.el), ojo = [0, 1, 2].map(k => centro[k] + r[k]*cam.d), v = mirar(ojo, centro);
+    const corrida = innerWidth > 900 ? .13*limitar(cam.d/(RADIO*2.4), 0, 1) : 0;                     // deja lugar al texto de la izquierda
+    const vp = mul(perspectiva(T, asp, .8, 900, corrida, cam.dy), v.m);
+    const rs = limitar(cam.d*1.15, 26, RADIO + 6), cs = [cam.x, 0, cam.z], vps = mul(ortogonal(rs, 1, 420), mirar(cs.map((x, k) => x + SOL[k]*200), cs).m);
+
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    if (calidad[nivel][1]) { gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, TAM, TAM); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 3); gl.disable(gl.CULL_FACE); escena(prog.sueloS, prog.pinoS, vps, vps, reloj); gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+    escena(prog.suelo, prog.pino, vp, vps, reloj);
+
+    gl.disable(gl.CULL_FACE); gl.depthFunc(gl.LEQUAL); gl.useProgram(prog.cielo.p); const u = prog.cielo.u, f = v.z.map(x => -x);
+    gl.uniform3fv(u.uFrente, f.map((x, k) => x - v.x[k]*T*asp*corrida - v.y[k]*T*cam.dy)); gl.uniform3fv(u.uDer, v.x.map(x => x*T*asp)); gl.uniform3fv(u.uArr, v.y.map(x => x*T)); gl.uniform3fv(u.uSolCielo, SOL_CIELO);
+    gl.bindVertexArray(vacio); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
+
+    const b = prog.bicho; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.useProgram(b.p);
+    gl.uniformMatrix4fv(b.u.uVP, false, vp); gl.uniform1f(b.u.uT, frac); gl.uniform1f(b.u.uReloj, reloj); gl.uniform1f(b.u.uTam, 1.05*Math.max(1, cam.d/75)); gl.uniform3fv(b.u.uX, v.x); gl.uniform3fv(b.u.uY, v.y); gl.uniform3fv(b.u.uZ, v.z);
+    gl.bindVertexArray(bicho.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, bicho.n, N); gl.depthMask(true);
+
+    const lado = Math.sin(cam.az) >= 0 ? 1 : -1;                                                     // los rótulos van en el lado más cercano a la cámara
+    for (const q of rotulos) { const x = lado*(ANCHO/2 + 3), y = 0, z = q.z, w = vp[3]*x + vp[7]*y + vp[11]*z + vp[15];
+      const nx = (vp[0]*x + vp[4]*y + vp[8]*z + vp[12])/w, ny = (vp[1]*x + vp[5]*y + vp[9]*z + vp[13])/w, ve = w > 1 && Math.abs(nx) < .97 && ny > -.8 && ny < .97 && cam.d > RADIO*.8;
+      q.s.style.opacity = ve ? 1 : 0; if (ve) q.s.style.transform = `translate(${((nx*.5 + .5)*innerWidth).toFixed(1)}px,${((.5 - ny*.5)*innerHeight).toFixed(1)}px) translate(-50%,-50%)`; }
+  }
+
+  let antes = 0, reloj = 0;
+  function mover(dt) {
+    if (corre) { pos = Math.min(A, pos + dt*POR_SEGUNDO); if (pos >= A) { corre = false; boton(); } cuenta(); }
+    if (modo === 'auto') { if (!quieto) giro += dt*.045; automatica(); } else if (modo === 'arriba') cenital();
+    const k = 1 - Math.exp(-dt*(modo === 'libre' ? 12 : 2.6)); for (const c in meta) cam[c] += (meta[c] - cam[c])*k;
+    if (!quieto) reloj += dt;
+  }
+  function ciclo(ts) {
+    requestAnimationFrame(ciclo);
+    const ms = ts - antes; antes = ts; mover(limitar(ms/1000, 0, .1)); dibujar(reloj);
+    if (ms > 250) { medidos = []; desde = ts + 1500; } else if (ts > desde && medidos.push(ms) >= 50) {        // mediana de 50 cuadros sobre 34 ms: menos de 30 por segundo
+      const m = medidos.sort((a, b) => a - b)[25]; medidos = []; if (m > 34 && nivel < calidad.length - 1) nivel++; }
+  }
+  tamano(); automatica(); Object.assign(cam, meta); boton(); cuenta(); camara('auto');
+  window.bosque = {cam, meta, camara, irA, tocar, mover, dibujar, get anio() { return pos; }, get nivel() { return nivel; }, set nivel(n) { nivel = n; }};    // para las pruebas y las capturas
+  requestAnimationFrame(ts => { antes = ts; desde = ts + 1500; ciclo(ts); });
+}
+function avisar(t) { $('aviso').textContent = t; $('aviso').hidden = false; }
+empezar().catch(e => { console.error(e); avisar(e.message); });
+</script>
+</body>
+</html>

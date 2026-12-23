@@ -91,6 +91,57 @@ else
     ok entero_grande
 fi
 
+# 9. --evolucion guarda el mapa de cada año (el último es final.csv y las cuentas son las de
+#    series.csv), no cambia el resultado, y sin la opción no se escribe
+O="--filas 20 --cols 17 --anios 12 --inicial centro"
+if "$BIN" $O --evolucion --salida "$TMP/ev" > /dev/null 2>&1 \
+   && "$BIN" $O --salida "$TMP/ev0" > /dev/null 2>&1 \
+   && cmp -s "$TMP/ev/final.csv" "$TMP/ev0/final.csv" && cmp -s "$TMP/ev/series.csv" "$TMP/ev0/series.csv" \
+   && [ ! -e "$TMP/ev0/evolucion.csv" ] && python3 -c "
+import csv,sys
+d=sys.argv[1]
+mapa=[[[0.0]*17 for _ in range(20)] for _ in range(13)]
+for r in csv.DictReader(open(d+'/evolucion.csv')): mapa[int(r['anio'])][int(r['fila'])][int(r['col'])]=float(r['densidad'])
+fin=[[float(x) for x in l.split(',')] for l in open(d+'/final.csv')]
+ok=mapa[12]==fin
+for r in csv.DictReader(open(d+'/series.csv')):
+    m=mapa[int(r['anio'])]
+    pob=0.0
+    for f in m:                  # misma suma que el programa: por fila y luego en orden de filas
+        s=0.0
+        for x in f: s+=x
+        pob+=s
+    ok=ok and pob==float(r['poblacion']) and sum(x>0 for f in m for x in f)==int(r['infestadas'])
+sys.exit(0 if ok else 1)" "$TMP/ev"; then
+    ok evolucion
+else
+    falla evolucion "$(head -3 "$TMP/ev/evolucion.csv" 2>&1)"
+fi
+
+# 10. la página 3D lleva los mapas de evolucion.csv (las mismas celdas, cada densidad a menos de
+#     1/240 y en su clase de color) y no se arma con una corrida sin --evolucion ni con otra corrida
+B3D="$(dirname "$0")/../scripts/bosque3d.py"
+mkdir "$TMP/mezcla" && cp "$TMP/ev/evolucion.csv" "$TMP/mezcla/" && cp "$TMP/e/series.csv" "$TMP/e/resumen.json" "$TMP/mezcla/"
+if python3 "$B3D" "$TMP/ev" "$TMP/ev/bosque.html" > /dev/null \
+   && ! python3 "$B3D" "$TMP/ev0" "$TMP/no.html" > /dev/null 2>&1 \
+   && ! python3 "$B3D" "$TMP/mezcla" "$TMP/no.html" > /dev/null 2>&1 && [ ! -e "$TMP/no.html" ] \
+   && python3 -c "
+import base64,csv,json,sys,zlib
+d=sys.argv[1]
+D=json.loads(open(d+'/bosque.html',encoding='utf-8').read().split('const D = ',1)[1].split(';\n',1)[0])
+m=zlib.decompress(base64.b64decode(D['mapas']))
+real=[0.0]*(13*20*17)
+for r in csv.DictReader(open(d+'/evolucion.csv')): real[(int(r['anio'])*20+int(r['fila']))*17+int(r['col'])]=float(r['densidad'])
+clase=lambda x: sum(x>c for c in (0,.2,.4,.6,.75))
+nivel=lambda q: sum(q>c for c in (0,48,96,144,180))
+ok=(D['filas'],D['cols'],D['anios'],D['procesos'])==(20,17,12,1) and len(m)==len(real)
+ok=ok and all(clase(x)==nivel(q) and abs(x-q/240)<1/240 for x,q in zip(real,m))
+sys.exit(0 if ok else 1)" "$TMP/ev"; then
+    ok bosque3d
+else
+    falla bosque3d "la página no lleva los datos de evolucion.csv"
+fi
+
 # 5. opción desconocida -> error
 if "$BIN" --nada 3 > /dev/null 2>&1; then falla opcion_desconocida "aceptó --nada"; else ok opcion_desconocida; fi
 

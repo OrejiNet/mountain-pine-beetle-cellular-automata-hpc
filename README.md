@@ -27,6 +27,7 @@ Detalles: [`docs/modelo.md`](docs/modelo.md) y [`docs/paralelizacion.md`](docs/p
 | [`primera-presentacion.html`](docs/presentacion/primera-presentacion.html) | 30 nov 2026 | La idea: el sistema, las tres reglas y la paralelización híbrida. 17 diapositivas. |
 | [`borrador-diciembre.html`](docs/presentacion/borrador-diciembre.html) | dic 2026 | La anterior más las diapositivas de resultados, antes de reestructurarlas. 22 diapositivas; no se presentó. |
 | [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 22 dic 2026 | La defensa del proyecto: código y resultados. 23 diapositivas; también en [PDF](docs/presentacion/segunda-presentacion.pdf). |
+| [`bosque-3d.html`](docs/presentacion/bosque-3d.html) | 23 dic 2026 | La plaga como un bosque en 3D, con los datos de una corrida de 200 años (4 procesos × 2 hebras). Se gira con el mouse; cómo se hace: [`docs/vista-en-vivo.md`](docs/vista-en-vivo.md). |
 
 ## Estructura
 
@@ -46,8 +47,9 @@ apps/
   simular.c         ejecutable secuencial / OpenMP
   simular_bsp.c     ejecutable BSP + OpenMP (BSPlib)
   medir_gl.c        medición de G y L de la máquina
-tests/              test_modelo.c (modelo y OpenMP), test_cli.sh, test_bsp.c (BSP), hola_bsp.c
-scripts/            instalar_bsponmpi.sh, benchmark.py, experimentos.sh, graficar.py
+tests/              test_modelo.c (modelo y OpenMP), test_cli.sh, test_bsp.c (BSP), test_evolucion.sh, hola_bsp.c
+scripts/            instalar_bsponmpi.sh, benchmark.py, experimentos.sh, graficar.py;
+                    vivo.sh (la plaga en la terminal) y bosque3d.sh (además, en 3D en el navegador)
 datos/              mapas de entrada (.csv)
 resultados/         salidas (se versionan benchmark_i9, que usan el informe y la presentación, y benchmark, la campaña anterior en un i7)
 informe/            informe en LaTeX (plantilla USACH/DIINF) y figuras
@@ -81,6 +83,9 @@ OMP_NUM_THREADS=4 ./build/simular --filas 256 --cols 256 --anios 10 --inicial un
 mpirun --bind-to none -np 4 ./build/simular_bsp --filas 256 --cols 256 --diseno A
 OMP_NUM_THREADS=2 mpirun --bind-to none -x OMP_NUM_THREADS -np 2 ./build/simular_bsp --diseno B   # híbrido 2 × 2
 
+bash scripts/vivo.sh 4 2                                         # la plaga en vivo en la terminal (docs/vista-en-vivo.md)
+bash scripts/bosque3d.sh 4 2                                     # y al terminar, la misma corrida en 3D en el navegador
+
 bash scripts/experimentos.sh                                     # todas las mediciones en la máquina propia (~35 min)
 ```
 
@@ -104,7 +109,7 @@ Calibración (problema inverso estocástico; datos, pilotos, corrida principal, 
 bash scripts/calibracion.sh
 ```
 
-Cada corrida escribe `final.csv`, `series.csv` y `resumen.json` en `--salida` (por defecto `resultados/`).
+Cada corrida escribe `final.csv`, `series.csv` y `resumen.json` en `--salida` (por defecto `resultados/`). Con `--evolucion` escribe además `evolucion.csv`, el mapa de cada año.
 
 ## Plan de trabajo
 

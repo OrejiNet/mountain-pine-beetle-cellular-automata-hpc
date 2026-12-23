@@ -45,6 +45,38 @@ int guardar_csv(const Grilla *G, const char *ruta)
     return fclose(f) == 0 ? 0 : -1;
 }
 
+FILE *evolucion_abrir(const char *carpeta)
+{
+    char ruta[4200];
+    if (crear_carpeta(carpeta) != 0)
+        return NULL;
+    snprintf(ruta, sizeof ruta, "%s/evolucion.csv", carpeta);
+    FILE *f = abrir(ruta);
+    if (f)
+        fprintf(f, "anio,fila,col,densidad\n");
+    return f;
+}
+
+void evolucion_anio(FILE *f, const Grilla *G, int anio)
+{
+    for (int i = 0; i < G->filas; i++)
+        for (int j = 0; j < G->cols; j++) {
+            double x = G->v[IDX(G, i + G->halo, j + 1)];
+            if (x > 0.0)
+                fprintf(f, "%d,%d,%d,%.17g\n", anio, i, j, x);
+        }
+}
+
+int evolucion_cerrar(FILE *f)
+{
+    int mal = ferror(f);
+    if (fclose(f) != 0 || mal) {
+        fprintf(stderr, "no se pudo escribir evolucion.csv\n");
+        return -1;
+    }
+    return 0;
+}
+
 int guardar_series(const Resultado *r, int anios, const char *ruta)
 {
     FILE *f = abrir(ruta);

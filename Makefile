@@ -77,11 +77,12 @@ $(BUILD)/test_bsp: $(BUILD)/bsp_test_test_bsp.o $(OBJS_BSP)
 # Tests BSP: con 1, 2 y 3 procesadores, y en modo híbrido (2 procesos x 2 hebras).
 # --mca osc ^ucx: evita avisos del componente UCX de OpenMPI, que no se usa en una sola máquina.
 MPIRUN ?= mpirun --bind-to none --mca osc ^ucx
-test-bsp: $(BUILD)/test_bsp
+test-bsp: $(BUILD)/test_bsp $(BUILD)/simular_bsp $(BUILD)/simular
 	OMP_NUM_THREADS=1 $(MPIRUN) -np 1 ./$(BUILD)/test_bsp
 	OMP_NUM_THREADS=1 $(MPIRUN) -np 2 ./$(BUILD)/test_bsp
 	OMP_NUM_THREADS=1 $(MPIRUN) -np 3 ./$(BUILD)/test_bsp
 	OMP_NUM_THREADS=2 $(MPIRUN) -x OMP_NUM_THREADS -np 2 ./$(BUILD)/test_bsp
+	MPIRUN="$(MPIRUN)" bash tests/test_evolucion.sh ./$(BUILD)
 
 test: $(BUILD)/test_modelo $(BUILD)/simular $(BUILD)/calibrar
 	./$(BUILD)/test_modelo
