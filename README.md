@@ -26,7 +26,7 @@ Detalles: [`docs/modelo.md`](docs/modelo.md) y [`docs/paralelizacion.md`](docs/p
 |---|---|---|
 | [`primera-presentacion.html`](docs/presentacion/primera-presentacion.html) | 30 nov 2026 | La idea: el sistema, las tres reglas y la paralelización híbrida. 17 diapositivas. |
 | [`borrador-diciembre.html`](docs/presentacion/borrador-diciembre.html) | dic 2026 | La anterior más las diapositivas de resultados, antes de reestructurarlas. 22 diapositivas; no se presentó. |
-| [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 22 dic 2026 | La defensa del proyecto: código y resultados. 23 diapositivas; también en [PDF](docs/presentacion/segunda-presentacion.pdf). |
+| [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 22 dic 2026 | La defensa del proyecto: código y resultados. 23 diapositivas; también en [PDF](docs/presentacion/segunda-presentacion.pdf). Las [notas](docs/presentacion/notas-segunda-presentacion.md) ([PDF](docs/presentacion/notas-segunda-presentacion.pdf)) explican cada diapositiva con más detalle. |
 | [`bosque-3d.html`](docs/presentacion/bosque-3d.html) | 23 dic 2026 | La plaga como un bosque en 3D, con los datos de una corrida de 200 años (4 procesos × 2 hebras). Se gira con el mouse; cómo se hace: [`docs/vista-en-vivo.md`](docs/vista-en-vivo.md). |
 
 ## Estructura
