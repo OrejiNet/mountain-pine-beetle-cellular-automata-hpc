@@ -62,4 +62,13 @@ typedef struct {
 int simular_bsp(const Params *p, char diseno, const char *inicial, Grilla *final0,
                 Resultado *r0, MetricasBSP *m_todos);
 
+/*
+ * Igual que simular_bsp, pero al final de cada año (y en el año 0) pid 0 junta
+ * el mapa completo y llama a al_anio (ver simulacion.h). Todos los procesadores
+ * deben pasar al_anio NULL, o todos no NULL; ctx sólo se usa en pid 0. Agrega
+ * superpasos por año que no se cuentan en las métricas ni en t_total.
+ */
+int simular_bsp_cada_anio(const Params *p, char diseno, const char *inicial, Grilla *final0,
+                          Resultado *r0, MetricasBSP *m_todos, AlAnio al_anio, void *ctx);
+
 #endif

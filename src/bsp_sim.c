@@ -8,7 +8,8 @@
 #include "reglas.h"
 
 /* Tags de los mensajes: {tipo, valor}. */
-enum { TAG_HALO = 0, TAG_FILA = 1, TAG_POB = 2, TAG_INF = 3, TAG_METRICAS = 4 };
+enum { TAG_HALO = 0, TAG_FILA = 1, TAG_POB = 2, TAG_INF = 3, TAG_METRICAS = 4,
+       TAG_VISTA = 5 };
 /* Para halos: valor = id_grilla * 2 + lado (0 = viene de arriba, 1 = viene de abajo). */
 
 void reparto_filas(int filas, int nprocs, int pid, int *inicio, int *fin)
@@ -65,6 +66,11 @@ typedef struct {
     int *inf;
     MetricasBSP m;
     double t_micro, t_disp, t_act;
+    AlAnio al_anio;     /* vista en vivo, o NULL */
+    void *ctx;
+    Grilla mapa;        /* pid 0: mapa completo del año (sólo con al_anio) */
+    Resultado serie;    /* pid 0: población e infestadas hasta el año (sólo con al_anio) */
+    double t_vista;     /* segundos en mostrar(), que no se cuentan en t_total */
 } Local;
 
 static double t_sync(Local *L)
@@ -226,12 +232,63 @@ static int recibir(Local *L, Grilla *final0, Resultado *r0, MetricasBSP *m_todos
     return 0;
 }
 
+/*
+ * Vista en vivo: todos mandan sus filas del año a pid 0, que llama a al_anio
+ * con el mapa completo. Son 2 superpasos aparte de los de la simulación: el
+ * primero junta las filas y el segundo hace que todos esperen al dibujo. Así
+ * la pausa entre cuadros no aparece en w, h, espera ni t_total.
+ */
+static void mostrar(Local *L, int anio)
+{
+    if (!L->al_anio)
+        return;
+    double t0 = bsp_time();
+    int tag[2] = {TAG_VISTA, L->ini};
+    bsp_send(0, tag, &L->P.v[IDX(&L->P, L->h, 0)],
+             (bsp_size_t)((size_t)L->n * L->P.ancho * sizeof(double)));
+    bsp_sync();
+    if (L->pid == 0) {
+        bsp_nprocs_t nmsg;
+        bsp_size_t total;
+        bsp_qsize(&nmsg, &total);
+        for (int k = 0; k < nmsg; k++) {
+            bsp_size_t bytes;
+            bsp_get_tag(&bytes, tag);
+            bsp_move(&L->mapa.v[IDX(&L->mapa, tag[1] + L->mapa.halo, 0)], bytes);
+        }
+        double s = 0.0;
+        int c = 0;
+        for (int f = 0; f < L->p->filas; f++) {
+            double sf = 0.0;        /* por fila y luego en orden de filas, como en recibir() */
+            for (int j = 0; j < L->p->cols; j++) {
+                double x = L->mapa.v[IDX(&L->mapa, f + L->mapa.halo, j + 1)];
+                sf += x;
+                c += x > 0.0;
+            }
+            s += sf;
+        }
+        L->serie.poblacion[anio] = s;
+        L->serie.infestadas[anio] = c;
+        L->al_anio(&L->mapa, anio, &L->serie, L->ctx);
+    }
+    bsp_sync();
+    L->t_vista += bsp_time() - t0;
+}
+
 int simular_bsp(const Params *p, char diseno, const char *inicial, Grilla *final0,
                 Resultado *r0, MetricasBSP *m_todos)
+{
+    return simular_bsp_cada_anio(p, diseno, inicial, final0, r0, m_todos, NULL, NULL);
+}
+
+int simular_bsp_cada_anio(const Params *p, char diseno, const char *inicial, Grilla *final0,
+                          Resultado *r0, MetricasBSP *m_todos, AlAnio al_anio, void *ctx)
 {
     Local L;
     memset(&L, 0, sizeof L);
     L.p = p;
+    L.al_anio = al_anio;
+    L.ctx = ctx;
     L.pid = bsp_pid();
     L.np = bsp_nprocs();
     int fin;
@@ -258,6 +315,12 @@ int simular_bsp(const Params *p, char diseno, const char *inicial, Grilla *final
               grilla_crear(&L.Pn, L.n, p->cols, L.h);
     L.pob = malloc((size_t)(p->anios + 1) * L.n * sizeof(double));
     L.inf = malloc((size_t)(p->anios + 1) * L.n * sizeof(int));
+    if (al_anio && L.pid == 0) {
+        err |= grilla_crear(&L.mapa, p->filas, p->cols, 1);
+        L.serie.poblacion = calloc((size_t)p->anios + 1, sizeof(double));
+        L.serie.infestadas = calloc((size_t)p->anios + 1, sizeof(int));
+        err |= !L.serie.poblacion || !L.serie.infestadas;
+    }
     if (err || !L.pob || !L.inf) {
         bsp_abort("simular_bsp: sin memoria en el procesador %d\n", L.pid);
         return -1;
@@ -267,13 +330,15 @@ int simular_bsp(const Params *p, char diseno, const char *inicial, Grilla *final
     if (rc == 0) {
         registrar(&L, 0);
         double t0 = bsp_time();
+        mostrar(&L, 0);
         for (int a = 0; a < p->anios; a++) {
             if (diseno == 'B')
                 anio_B(&L, a);
             else
                 anio_A(&L, a);
+            mostrar(&L, a + 1);
         }
-        L.m.t_total = bsp_time() - t0;
+        L.m.t_total = bsp_time() - t0 - L.t_vista;
 
         juntar(&L);
         bsp_sync();
@@ -282,6 +347,10 @@ int simular_bsp(const Params *p, char diseno, const char *inicial, Grilla *final
     }
     grilla_liberar(&L.P); grilla_liberar(&L.I); grilla_liberar(&L.E);
     grilla_liberar(&L.S); grilla_liberar(&L.Pn);
+    if (al_anio && L.pid == 0) {
+        grilla_liberar(&L.mapa);
+        resultado_liberar(&L.serie);
+    }
     free(L.pob);
     free(L.inf);
     return rc;

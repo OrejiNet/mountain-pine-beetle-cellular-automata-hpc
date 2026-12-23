@@ -25,7 +25,7 @@ BSP_INC  = -I$(BSP_DIR)/include
 BSP_LIB  = -L$(BSP_DIR)/lib -lbsponmpi
 
 BUILD  = build
-COMUN  = params grilla hexgrid rng reglas simulacion inicial io cli patron
+COMUN  = params grilla hexgrid rng reglas simulacion inicial io cli patron vista
 OBJS   = $(COMUN:%=$(BUILD)/%.o)
 
 .PHONY: all bsp hola-bsp test test-bsp asan clean

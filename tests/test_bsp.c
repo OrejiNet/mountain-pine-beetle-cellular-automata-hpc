@@ -83,6 +83,47 @@ static int igual_secuencial(const Params *p, char diseno, const char *inicial)
     return 1;
 }
 
+/* La vista en vivo no cambia el resultado y recibe el mapa completo de cada año. */
+typedef struct { int cuadros; Grilla ultimo; double poblacion; } Cuadros;
+
+static void contar_cuadro(const Grilla *P, int anio, const Resultado *r, void *ctx)
+{
+    Cuadros *q = ctx;
+    if (anio == q->cuadros)
+        q->cuadros++;
+    memcpy(q->ultimo.v, P->v, (size_t)(P->filas + 2 * P->halo) * P->ancho * sizeof(double));
+    q->poblacion = r->poblacion[anio];
+}
+
+static int t_vista(const Params *p, char diseno)
+{
+    Grilla con, sin;
+    Resultado rc, rs;
+    MetricasBSP mc[16], ms[16];
+    Cuadros q = {0};
+    CHECK(grilla_crear(&q.ultimo, p->filas, p->cols, 1) == 0);
+    int e1 = simular_bsp_cada_anio(p, diseno, "uniforme", &con, &rc, mc, contar_cuadro, &q);
+    int e2 = simular_bsp(p, diseno, "uniforme", &sin, &rs, ms);
+    CHECK(e1 == 0 && e2 == 0);
+    if (bsp_pid() == 0) {
+        CHECK(q.cuadros == p->anios + 1);
+        CHECK(q.poblacion == rs.poblacion[p->anios]);
+        CHECK(memcmp(rc.poblacion, rs.poblacion, (size_t)(p->anios + 1) * sizeof(double)) == 0);
+        for (int k = 0; k < p->filas; k++) {
+            const double *s = &sin.v[IDX(&sin, k + sin.halo, 1)];
+            size_t bytes = (size_t)p->cols * sizeof(double);
+            CHECK(memcmp(&con.v[IDX(&con, k + con.halo, 1)], s, bytes) == 0);
+            CHECK(memcmp(&q.ultimo.v[IDX(&q.ultimo, k + 1, 1)], s, bytes) == 0);
+        }
+        for (int i = 0; i < bsp_nprocs(); i++)
+            CHECK(mc[i].h == ms[i].h);
+        grilla_liberar(&con); grilla_liberar(&sin);
+        resultado_liberar(&rc); resultado_liberar(&rs);
+    }
+    grilla_liberar(&q.ultimo);
+    return 1;
+}
+
 /* Muy pocas filas por procesador para el halo del diseño B: todos devuelven -1. */
 static int t_B_pocas_filas(void)
 {
@@ -117,6 +158,8 @@ static void spmd(void)
     p.inclusion = 1;
     informar("bsp_B_foco_central", igual_secuencial(&p, 'B', "centro"));
     informar("bsp_B_pocas_filas", t_B_pocas_filas());
+    informar("bsp_A_vista", t_vista(&p, 'A'));
+    informar("bsp_B_vista", t_vista(&p, 'B'));
 
     bsp_end();
 }

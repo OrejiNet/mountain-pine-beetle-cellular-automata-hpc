@@ -34,6 +34,14 @@ void estadisticas_filas(const Grilla *P, double *pob_fila, int *inf_fila);
  */
 int simular(const Params *p, Grilla *P, Resultado *r);
 
+/*
+ * Igual que simular, pero llama a al_anio(P, anio, r, ctx) con el estado del
+ * año 0 y al final de cada año (para la vista en vivo). El tiempo que toma
+ * al_anio no se cuenta en r->t_total. al_anio puede ser NULL.
+ */
+typedef void (*AlAnio)(const Grilla *P, int anio, const Resultado *r, void *ctx);
+int simular_cada_anio(const Params *p, Grilla *P, Resultado *r, AlAnio al_anio, void *ctx);
+
 /* Libera los arreglos del resultado. */
 void resultado_liberar(Resultado *r);
 

@@ -55,6 +55,11 @@ static void registrar(const Grilla *P, double *pob_fila, int *inf_fila, Resultad
 
 int simular(const Params *p, Grilla *P, Resultado *r)
 {
+    return simular_cada_anio(p, P, r, NULL, NULL);
+}
+
+int simular_cada_anio(const Params *p, Grilla *P, Resultado *r, AlAnio al_anio, void *ctx)
+{
     const int n = P->filas, h = P->halo;
     Grilla I, E, S, Pn;
     int err = grilla_crear(&I, n, P->cols, h) | grilla_crear(&E, n, P->cols, h) |
@@ -69,8 +74,13 @@ int simular(const Params *p, Grilla *P, Resultado *r)
         goto fin;
     }
 
-    double t0 = ahora();
+    double t0 = ahora(), t_aviso = 0.0;
     registrar(P, pob_fila, inf_fila, r, 0);
+    if (al_anio) {
+        double ta = ahora();
+        al_anio(P, 0, r, ctx);
+        t_aviso += ahora() - ta;
+    }
     for (int a = 0; a < p->anios; a++) {
         double t1 = ahora();
         microescala(P, p, a, 0, h, h + n);
@@ -85,8 +95,13 @@ int simular(const Params *p, Grilla *P, Resultado *r)
         r->t_emision += t3 - t2;
         r->t_actualizacion += t4 - t3;
         registrar(P, pob_fila, inf_fila, r, a + 1);
+        if (al_anio) {
+            double ta = ahora();
+            al_anio(P, a + 1, r, ctx);
+            t_aviso += ahora() - ta;
+        }
     }
-    r->t_total = ahora() - t0;
+    r->t_total = ahora() - t0 - t_aviso;
 
 fin:
     grilla_liberar(&I); grilla_liberar(&E); grilla_liberar(&S); grilla_liberar(&Pn);

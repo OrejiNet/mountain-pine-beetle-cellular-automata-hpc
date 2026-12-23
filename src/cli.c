@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "cli.h"
+#include "vista.h"
 
 void cli_ayuda(const char *programa, int acepta_diseno)
 {
@@ -10,6 +11,7 @@ void cli_ayuda(const char *programa, int acepta_diseno)
            "       [--gamma1 X] [--gamma2 X] [--phi X] [--rho X] [--inicial centro|aleatorio|uniforme|mancha|mapa.csv]\n"
            "       [--salida carpeta] [--sin-inclusion] [--supervivencia paper|nuevas]\n"
            "       [--schedule static|dynamic]%s\n"
+           "       [--vivo simbolos|emoji] [--pausa-ms N]   (animación del mapa en la terminal)\n"
            "Hebras OpenMP: variable de entorno OMP_NUM_THREADS.\n",
            programa, acepta_diseno ? " [--diseno A|B]" : "");
 }
@@ -66,6 +68,9 @@ int cli_leer(int argc, char **argv, Params *p, Opciones *o, int acepta_diseno)
         else if (strcmp(a, "--supervivencia") == 0 && strcmp(v, "nuevas") == 0) p->supervivencia_paper = 0;
         else if (strcmp(a, "--schedule") == 0 && strcmp(v, "static") == 0)      p->schedule_dinamico = 0;
         else if (strcmp(a, "--schedule") == 0 && strcmp(v, "dynamic") == 0)     p->schedule_dinamico = 1;
+        else if (strcmp(a, "--vivo") == 0 && strcmp(v, "simbolos") == 0)       o->vivo = VISTA_SIMBOLOS;
+        else if (strcmp(a, "--vivo") == 0 && strcmp(v, "emoji") == 0)          o->vivo = VISTA_EMOJI;
+        else if (strcmp(a, "--pausa-ms") == 0 && entero(v, 1, &n) == 0)       o->pausa_ms = (int)n;
         else if (acepta_diseno && strcmp(a, "--diseno") == 0 && (strcmp(v, "A") == 0 || strcmp(v, "B") == 0))
             o->diseno = v[0];
         else {

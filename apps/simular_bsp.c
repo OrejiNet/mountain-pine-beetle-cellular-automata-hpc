@@ -8,6 +8,9 @@
  * Opciones: las de simular (ver cli.h) más --diseno A|B. El procesador 0
  * escribe final.csv, series.csv y resumen.json (con las métricas w, h y
  * espera en bsp_sync de cada procesador) e imprime t_total=<segundos>.
+ *
+ * Con --vivo simbolos|emoji el procesador 0 dibuja el mapa en la terminal al
+ * final de cada año, con las franjas P0, P1... (más cómodo: scripts/vivo.sh).
  */
 #include <stdio.h>
 #include <string.h>
@@ -17,6 +20,7 @@
 #include "cli.h"
 #include "io.h"
 #include "params.h"
+#include "vista.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -45,6 +49,12 @@ static void escribir_metricas(FILE *f, void *datos)
     fprintf(f, "\n  ]");
 }
 
+static void al_anio(const Grilla *P, int anio, const Resultado *r, void *ctx)
+{
+    vista_cuadro(ctx, P->v, (size_t)P->ancho, P->halo, 1, anio,
+                 r->poblacion[anio], r->infestadas[anio]);
+}
+
 static void spmd(void)
 {
     bsp_begin(bsp_nprocs());
@@ -63,20 +73,30 @@ static void spmd(void)
         return;
     }
 
+    int hebras = 1;
+#ifdef _OPENMP
+    hebras = omp_get_max_threads();
+#endif
     static MetricasBSP m[MAX_PROCS];
     Grilla final0;
     Resultado r0;
-    if (simular_bsp(&p, o.diseno, o.inicial, &final0, &r0, m) != 0) {
+    Vista v;
+    if (o.vivo && pid == 0
+        && vista_iniciar(&v, o.vivo, o.pausa_ms, p.filas, p.cols, p.anios, np, hebras) != 0) {
+        bsp_abort("sin memoria para la vista\n");
+        return;
+    }
+    int rc = simular_bsp_cada_anio(&p, o.diseno, o.inicial, &final0, &r0, m,
+                                   o.vivo ? al_anio : NULL, &v);
+    if (o.vivo && pid == 0)
+        vista_terminar(&v, rc == 0 ? r0.t_total : 0.0);
+    if (rc != 0) {
         g_rc = 1;
         bsp_end();
         return;
     }
 
     if (pid == 0) {
-        int hebras = 1;
-#ifdef _OPENMP
-        hebras = omp_get_max_threads();
-#endif
         DatosMetricas d = {m, np};
         char ruta[4200];
         int err = crear_carpeta(o.salida);
@@ -86,7 +106,8 @@ static void spmd(void)
         err |= guardar_series(&r0, p.anios, ruta);
         snprintf(ruta, sizeof ruta, "%s/resumen.json", o.salida);
         err |= guardar_resumen(&p, &r0, hebras, np, o.diseno, ruta, escribir_metricas, &d);
-        printf("t_total=%.6f\n", r0.t_total);
+        if (!o.vivo)
+            printf("t_total=%.6f\n", r0.t_total);
         for (int q = 0; q < np; q++)
             printf("  pid %d: filas=%d w=%.4f s, espera=%.4f s, h=%ld doubles\n",
                    q, m[q].filas, m[q].w, m[q].espera, m[q].h);
