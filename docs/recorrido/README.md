@@ -39,7 +39,7 @@ que no hace falta adelantarse nunca.
 ## Sobre los números de línea
 
 Las líneas citadas corresponden al estado del repositorio en el commit
-`4f93d20` (más el comentario agregado en `src/reglas.c` sobre la desviación de
+`e000dfc` (más el comentario agregado en `src/reglas.c` sobre la desviación de
 la microescala). **Los números de línea envejecen**: si algo no calza, buscar
 por el nombre de la función en vez de confiar en el número.
 
