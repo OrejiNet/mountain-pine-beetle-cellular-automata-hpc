@@ -24,6 +24,11 @@ static int desde_csv(Grilla *G, const Params *p, const char *ruta, int fila_glob
     }
     size_t cap = (size_t)p->cols * 32 + 1024;
     char *linea = malloc(cap);
+    if (!linea) {
+        fprintf(stderr, "inicial: sin memoria\n");
+        fclose(f);
+        return -1;
+    }
     int fg = 0, err = 0;
     while (!err && fgets(linea, (int)cap, f)) {
         if (strspn(linea, " \t\r\n") == strlen(linea))

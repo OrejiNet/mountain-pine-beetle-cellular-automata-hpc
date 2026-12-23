@@ -15,6 +15,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
+#include <signal.h>
 #include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
@@ -134,7 +135,7 @@ static int franja(int filas, int n, int k)
 
 static int franjas(const Vista *v)
 {
-    return v->procesos > 1 ? v->procesos : v->hebras;
+    return v->procesos > 1 ? v->procesos : v->sin_franjas ? 1 : v->hebras;
 }
 
 /* ---------- terminal ----------------------------------------------------- */
@@ -164,6 +165,19 @@ static void tam_terminal(int *lineas, int *columnas)
     }
 #endif
 }
+
+/* Colores normales, cursor visible y líneas largas otra vez con salto. */
+#define RESTAURA "\033[0m\033[?25h\033[?7h"
+
+#ifndef _WIN32
+/* Ctrl+C a mitad de la animación: deja la terminal como estaba. */
+static void cortar(int s)
+{
+    ssize_t r = write(STDOUT_FILENO, RESTAURA "\n", sizeof RESTAURA);
+    (void)r;
+    _exit(128 + s);
+}
+#endif
 
 static void dormir(int ms)
 {
@@ -223,6 +237,10 @@ int vista_iniciar(Vista *v, int modo, int pausa_ms, int filas, int cols, int ani
     /* Limpia la pantalla, esconde el cursor y corta las líneas largas en vez de
      * pasarlas a la siguiente (si no, el cuadro no cabe y la pantalla se desplaza). */
     fputs("\033[2J\033[?25l\033[?7l", stdout);
+#ifndef _WIN32
+    if (procesos == 1)          /* con BSP, mpirun recibe la señal y vivo.sh restaura */
+        signal(SIGINT, cortar);
+#endif
     return 0;
 }
 
@@ -362,8 +380,10 @@ void vista_cuadro(Vista *v, const double *val, size_t ancho, int fila0, int col0
 void vista_terminar(Vista *v, double t_computo)
 {
     char s[32];
-    printf("\033[0m\033[?25h\033[?7h\n\n  Listo: %d años. Cómputo: %s s (sin contar la pausa entre cuadros).\n",
-           v->anios, coma(s, sizeof s, t_computo, 3));
+    printf(RESTAURA "\n");
+    if (t_computo >= 0.0)
+        printf("\n  Listo: %d años. Cómputo: %s s (sin contar la pausa entre cuadros).\n",
+               v->anios, coma(s, sizeof s, t_computo, 3));
     fflush(stdout);
     free(v->antes);
     free(v->tuvo);

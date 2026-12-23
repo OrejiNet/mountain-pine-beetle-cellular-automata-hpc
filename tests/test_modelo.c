@@ -55,6 +55,12 @@ static int t_params_invalidos(void)
     p = PARAMS_POR_DEFECTO;
     p.N = 10;               /* b*C/(4N) + d*C/N = 2.5 + 2 > 1 */
     CHECK(params_validar(&p) != 0);
+    p = PARAMS_POR_DEFECTO;
+    p.gamma2 = NAN;
+    CHECK(params_validar(&p) != 0);
+    p = PARAMS_POR_DEFECTO;
+    p.phi = NAN;
+    CHECK(params_validar(&p) != 0);
     return 1;
 }
 

@@ -329,6 +329,7 @@ int simular_bsp_cada_anio(const Params *p, char diseno, const char *inicial, Gri
     int rc = inicial_aplicar(&L.P, p, inicial, L.ini);
     if (rc == 0) {
         registrar(&L, 0);
+        bsp_sync();     /* todos empiezan a medir juntos: la preparación no entra en t_total */
         double t0 = bsp_time();
         mostrar(&L, 0);
         for (int a = 0; a < p->anios; a++) {

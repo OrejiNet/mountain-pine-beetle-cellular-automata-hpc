@@ -84,6 +84,13 @@ else
     ok calibrar_salida
 fi
 
+# 8. un entero que no cabe en int se rechaza (antes --anios 4294967297 corría 1 año)
+if "$BIN" --filas 5 --cols 5 --anios 4294967297 --salida "$TMP/g" > /dev/null 2>&1; then
+    falla entero_grande "aceptó --anios 4294967297"
+else
+    ok entero_grande
+fi
+
 # 5. opción desconocida -> error
 if "$BIN" --nada 3 > /dev/null 2>&1; then falla opcion_desconocida "aceptó --nada"; else ok opcion_desconocida; fi
 

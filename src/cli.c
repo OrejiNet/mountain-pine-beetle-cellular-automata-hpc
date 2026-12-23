@@ -1,3 +1,5 @@
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,11 +18,12 @@ void cli_ayuda(const char *programa, int acepta_diseno)
            programa, acepta_diseno ? " [--diseno A|B]" : "");
 }
 
-static int entero(const char *s, long min, long *out)
+static int entero(const char *s, long min, long max, long *out)
 {
     char *fin;
+    errno = 0;
     long v = strtol(s, &fin, 10);
-    if (*s == '\0' || *fin != '\0' || v < min)
+    if (*s == '\0' || *fin != '\0' || errno == ERANGE || v < min || v > max)
         return -1;
     *out = v;
     return 0;
@@ -54,10 +57,10 @@ int cli_leer(int argc, char **argv, Params *p, Opciones *o, int acepta_diseno)
             return -1;
         }
         k++;
-        if (strcmp(a, "--filas") == 0 && entero(v, 1, &n) == 0)         p->filas = (int)n;
-        else if (strcmp(a, "--cols") == 0 && entero(v, 1, &n) == 0)     p->cols = (int)n;
-        else if (strcmp(a, "--anios") == 0 && entero(v, 1, &n) == 0)    p->anios = (int)n;
-        else if (strcmp(a, "--semilla") == 0 && entero(v, 0, &n) == 0)  p->semilla = (uint64_t)n;
+        if (strcmp(a, "--filas") == 0 && entero(v, 1, INT_MAX - 1, &n) == 0)         p->filas = (int)n;
+        else if (strcmp(a, "--cols") == 0 && entero(v, 1, INT_MAX - 2, &n) == 0)     p->cols = (int)n;
+        else if (strcmp(a, "--anios") == 0 && entero(v, 1, INT_MAX - 1, &n) == 0)    p->anios = (int)n;
+        else if (strcmp(a, "--semilla") == 0 && entero(v, 0, LONG_MAX, &n) == 0)  p->semilla = (uint64_t)n;
         else if (strcmp(a, "--gamma1") == 0 && real(v, &x) == 0)        p->gamma1 = x;
         else if (strcmp(a, "--gamma2") == 0 && real(v, &x) == 0)        p->gamma2 = x;
         else if (strcmp(a, "--phi") == 0 && real(v, &x) == 0)           p->phi = x;
@@ -70,7 +73,7 @@ int cli_leer(int argc, char **argv, Params *p, Opciones *o, int acepta_diseno)
         else if (strcmp(a, "--schedule") == 0 && strcmp(v, "dynamic") == 0)     p->schedule_dinamico = 1;
         else if (strcmp(a, "--vivo") == 0 && strcmp(v, "simbolos") == 0)       o->vivo = VISTA_SIMBOLOS;
         else if (strcmp(a, "--vivo") == 0 && strcmp(v, "emoji") == 0)          o->vivo = VISTA_EMOJI;
-        else if (strcmp(a, "--pausa-ms") == 0 && entero(v, 1, &n) == 0)       o->pausa_ms = (int)n;
+        else if (strcmp(a, "--pausa-ms") == 0 && entero(v, 1, INT_MAX, &n) == 0)       o->pausa_ms = (int)n;
         else if (acepta_diseno && strcmp(a, "--diseno") == 0 && (strcmp(v, "A") == 0 || strcmp(v, "B") == 0))
             o->diseno = v[0];
         else {

@@ -18,6 +18,7 @@ import argparse
 import csv
 import json
 import os
+import re
 
 import matplotlib
 
@@ -31,7 +32,6 @@ from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 SERIE = ["#257de0", "#f47230", "#00b894", "#f2a600"]
 TEXTO, TEXTO2, GRILLA = "#191919", "#666666", "#e6e6e6"
 SECUENCIAL = ["#f4f4f4", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
-NUCLEOS_FISICOS = 4
 
 # Tema oscuro (presentación): los mismos tonos escalonados para fondo oscuro.
 OSCURO = {"fondo": "#221a3d", "serie": ["#338ced", "#e76624", "#00a888", "#d28e05"],
@@ -54,6 +54,15 @@ def aplicar_tema(oscuro):
         "figure.facecolor": fondo, "axes.facecolor": fondo, "savefig.facecolor": fondo,
         "text.color": TEXTO, "axes.titlecolor": TEXTO, "legend.labelcolor": TEXTO,
     })
+
+
+def nucleos_fisicos(ruta_csv):
+    """Núcleos físicos de la máquina que midió, según el maquina.txt de la misma carpeta."""
+    try:
+        with open(os.path.join(os.path.dirname(ruta_csv), "maquina.txt")) as f:
+            return int(re.search(r"Core\(s\) per socket:\s*(\d+)", f.read()).group(1))
+    except (OSError, AttributeError):
+        return 4
 
 
 def leer_csv(ruta):
@@ -132,6 +141,7 @@ def graficar_escala(archivos, salida, nombre, titulo):
     nombres = {"hebras": "OpenMP (hebras)", "bsp": "BSP (procesos, 1 hebra)", "hibrido": "híbrido BSP × OpenMP"}
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.5, 3.6))
     maximo = 1
+    fisicos = nucleos_fisicos(archivos[0])
     for k, ruta in enumerate(archivos):
         d = leer_csv(ruta)
         modo = d[0]["modo"]
@@ -144,8 +154,8 @@ def graficar_escala(archivos, salida, nombre, titulo):
         if modo == "hibrido":
             # las configuraciones p×h usan los mismos núcleos: se separan un poco en x para verlas
             estilo.update(linestyle="none", marker="s")
-            desp = np.linspace(-0.3, 0.3, len(nuc)) if len(nuc) > 1 else [0.0]
-            nuc = [x + dx for x, dx in zip(nuc, desp)]
+            nuc = [x + (0.6 * nuc[:i].count(x) / (nuc.count(x) - 1) - 0.3 if nuc.count(x) > 1 else 0.0)
+                   for i, x in enumerate(nuc)]
             for k, (x, y, fila) in enumerate(zip(nuc, sp, d)):
                 arriba = k % 2 == 1      # alterna arriba/abajo para que las etiquetas no choquen
                 a1.annotate(f"{fila['procesadores']}×{fila['hebras']}", (x, y), textcoords="offset points",
@@ -155,10 +165,10 @@ def graficar_escala(archivos, salida, nombre, titulo):
     xs = np.arange(1, maximo + 1)
     a1.plot(xs, xs, color=TEXTO2, linestyle="--", linewidth=1, label="ideal")
     for a in (a1, a2):
-        a.axvline(NUCLEOS_FISICOS, color=TEXTO2, linewidth=0.8, linestyle=":")
+        a.axvline(fisicos, color=TEXTO2, linewidth=0.8, linestyle=":")
         a.set_xlabel("núcleos usados (procesos × hebras)")
-        a.set_xticks(sorted({1, 2, 4, maximo}))
-    a1.text(NUCLEOS_FISICOS + 0.1, 0.4, "4 núcleos\nfísicos", color=TEXTO2, fontsize=8)
+        a.set_xticks(sorted({1, 2, 4, maximo} | {2 ** k for k in range(3, 10) if 2 ** k < maximo}))
+    a1.text(fisicos + 0.1, 0.4, f"{fisicos} núcleos\nfísicos", color=TEXTO2, fontsize=8)
     a1.set(ylabel="speedup  T₁ / Tₚ", title="Speedup")
     a2.set(ylabel="eficiencia  speedup / núcleos", title="Eficiencia", ylim=(0, 1.15))
     a1.legend(loc="upper left", fontsize=8)

@@ -2,8 +2,9 @@
 """Mediciones de rendimiento: lanza los binarios de C y junta los tiempos.
 
 El modelo está en C; este script sólo arma las corridas, repite cada una y se
-queda con la mediana. Todo corre en la misma máquina: p * hebras no debe pasar
-de los núcleos físicos (4 en el equipo de referencia; 8 hebras = hyperthreading).
+queda con la mediana. Todo corre en la misma máquina: con p * hebras hasta los
+núcleos físicos cada hebra tiene su núcleo; hasta el doble, comparten núcleo de a
+dos (hyperthreading); más allá, se turnan. Los núcleos se leen del sistema.
 
 Modos:
     hebras      OpenMP con 1, 2, 4, ... hasta --max hebras (núcleos fijos con el 0 al final, OMP_PROC_BIND=close)
@@ -26,6 +27,7 @@ speedup = T_secuencial(1 hebra, misma configuración del modelo) / T.
 
 import argparse
 import csv
+import glob
 import json
 import os
 import shutil
@@ -37,10 +39,30 @@ import tempfile
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIMULAR = os.path.join(RAIZ, "build", "simular")
 SIMULAR_BSP = os.path.join(RAIZ, "build", "simular_bsp")
-MPIRUN = ["mpirun", "--bind-to", "none", "--mca", "osc", "^ucx", "-x", "OMP_NUM_THREADS"]
+# --oversubscribe: sin él, OpenMPI no lanza más procesos que núcleos físicos.
+MPIRUN = ["mpirun", "--bind-to", "none", "--oversubscribe", "--mca", "osc", "^ucx",
+          "-x", "OMP_NUM_THREADS"]
 
-# Núcleos físicos con sus dos hebras de hardware (lscpu -e), el 0 al final.
-OMP_PLACES = "{2,3},{4,5},{6,7},{0,1}"
+
+def nucleos_fisicos():
+    """Hebras de hardware de cada núcleo, p. ej. [(2, 3), (4, 5), (6, 7), (0, 1)], con el
+    núcleo de la CPU 0 al final."""
+    grupos = set()
+    for ruta in glob.glob("/sys/devices/system/cpu/cpu[0-9]*/topology/thread_siblings_list"):
+        with open(ruta) as f:
+            cpus = []
+            for tramo in f.read().strip().split(","):
+                a, _, b = tramo.partition("-")
+                cpus.extend(range(int(a), int(b or a) + 1))
+        grupos.add(tuple(sorted(cpus)))
+    grupos = sorted(grupos)
+    if not grupos:
+        sys.exit("no se pudo leer la topología de la CPU en /sys/devices/system/cpu")
+    return grupos[1:] + grupos[:1]
+
+
+NUCLEOS = nucleos_fisicos()
+OMP_PLACES = ",".join("{" + ",".join(map(str, g)) + "}" for g in NUCLEOS)
 
 COLUMNAS = ["modo", "procesadores", "hebras", "diseno", "inicial", "schedule", "inclusion",
             "tiempo_s", "speedup", "eficiencia", "w_max", "w_min", "espera_max"]
@@ -159,7 +181,7 @@ def main():
     banco = Banco(args)
     filas = []
     print(f"modo {args.modo}: grilla {args.filas}x{args.cols}, {args.anios} años, "
-          f"{args.repeticiones} repeticiones", flush=True)
+          f"{args.repeticiones} repeticiones; {len(NUCLEOS)} núcleos físicos", flush=True)
     if args.modo == "hebras":
         for n in potencias(args.max):
             filas.append(banco.fila("hebras", 1, n, "S"))

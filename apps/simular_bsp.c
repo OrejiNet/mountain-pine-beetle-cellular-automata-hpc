@@ -89,7 +89,7 @@ static void spmd(void)
     int rc = simular_bsp_cada_anio(&p, o.diseno, o.inicial, &final0, &r0, m,
                                    o.vivo ? al_anio : NULL, &v);
     if (o.vivo && pid == 0)
-        vista_terminar(&v, rc == 0 ? r0.t_total : 0.0);
+        vista_terminar(&v, rc == 0 ? r0.t_total : -1.0);
     if (rc != 0) {
         g_rc = 1;
         bsp_end();

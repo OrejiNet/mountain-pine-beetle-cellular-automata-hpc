@@ -2,7 +2,8 @@
  * cli.h — opciones de línea de comandos comunes a simular y simular_bsp.
  *
  *   --filas N --cols N --anios N --semilla N --gamma1 X --gamma2 X
- *   --inicial centro|aleatorio|uniforme|mapa.csv     (por defecto centro)
+ *   --phi X --rho X
+ *   --inicial centro|aleatorio|uniforme|mancha|mapa.csv   (por defecto centro)
  *   --salida carpeta                                 (por defecto resultados)
  *   --sin-inclusion  --supervivencia paper|nuevas  --schedule static|dynamic
  *   --diseno A|B                                     (sólo simular_bsp)

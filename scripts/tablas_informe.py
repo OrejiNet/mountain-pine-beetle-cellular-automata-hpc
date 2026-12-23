@@ -47,12 +47,17 @@ def main():
         macros.append(f"\\newcommand{{\\{nombre}}}{{{valor}}}")
 
     # ---------------------------------------------------------------- máquina
-    maquina = "procesador de 4 núcleos físicos"
+    maquina, nucleos = "procesador de 4 núcleos físicos", 4
     ruta = os.path.join(B, "maquina.txt")
     if os.path.exists(ruta):
-        m = re.search(r"Model name:\s*(.+)", open(ruta).read())
+        texto = open(ruta).read()
+        n = re.search(r"Core\(s\) per socket:\s*(\d+)", texto)
+        h = re.search(r"Thread\(s\) per core:\s*(\d+)", texto)
+        nucleos = int(n.group(1)) if n else nucleos
+        m = re.search(r"Model name:\s*(.+)", texto)
         if m:
-            maquina = m.group(1).strip().replace("(R)", "").replace("(TM)", "") + " (4 núcleos físicos, 8 hebras)"
+            maquina = (m.group(1).strip().replace("(R)", "").replace("(TM)", "")
+                       + f" ({nucleos} núcleos físicos, {nucleos * int(h.group(1) if h else 2)} hebras)")
     macro("Maquina", maquina)
     macro("MapaFilas", a.mapa_filas)
     macro("MapaAnios", a.mapa_anios)
@@ -64,7 +69,7 @@ def main():
     T1 = float(buscar(heb, hebras=1)["tiempo_s"])
     macro("TSecuencial", num(T1))
     for nombre, filas, campo in (("OMP", heb, "hebras"), ("BSP", bsp, "procesadores")):
-        for k, palabra in ((2, "dos"), (4, "cuatro"), (8, "ocho")):
+        for k, palabra in ((2, "dos"), (4, "cuatro"), (8, "ocho"), (16, "dieciseis")):
             try:
                 f = buscar(filas, **{campo: k})
             except KeyError:
@@ -83,15 +88,15 @@ def main():
         macro("BaseMax", num(float(bc["max_s"])))
         macro("BaseN", bc["n"])
     for f in hib:
-        nombre = {"4": "Cuatro", "2": "Dos", "1": "Uno"}[f["procesadores"]] + "x" + \
-                 {"1": "uno", "2": "dos", "4": "cuatro"}[f["hebras"]]
+        en_letras = {"1": "uno", "2": "dos", "4": "cuatro", "8": "ocho", "16": "dieciseis"}
+        nombre = en_letras[f["procesadores"]].capitalize() + "x" + en_letras[f["hebras"]]
         macro(f"SpHib{nombre}", num(float(f["speedup"])))
 
     filas_t = []
     for etiqueta, filas in (("OpenMP", heb), ("BSP (diseño A)", bsp), ("Híbrido (A)", hib)):
         for f in filas:
             p, h = int(f["procesadores"]), int(f["hebras"])
-            nota = " (HT)" if p * h > 4 else ""
+            nota = " (HT)" if p * h > nucleos else ""
             filas_t.append(f"{etiqueta} & {p} & {h} & {num(float(f['tiempo_s']))} & "
                            f"{num(float(f['speedup']))} & {num(float(f['eficiencia']))}{nota} \\\\")
     out += ["", r"\newcommand{\TablaEscala}{%",
@@ -102,11 +107,11 @@ def main():
 
     # ---------------------------------------------------------------- G y L
     gl = {}
-    for p in (2, 4):
+    for p in (2, 4, 8):
         ruta = os.path.join(B, f"gl_p{p}.json")
         if os.path.exists(ruta):
             gl[p] = json.load(open(ruta))
-    palabra = {2: "Dos", 4: "Cuatro"}
+    palabra = {2: "Dos", 4: "Cuatro", 8: "Ocho"}
     for p, d in gl.items():
         for modo in ("put", "send"):
             macro(f"G{modo}{palabra[p]}Ns", num(d[modo]["G_s"] * 1e9, 1))

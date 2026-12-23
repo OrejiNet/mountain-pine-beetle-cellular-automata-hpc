@@ -60,7 +60,10 @@ int main(int argc, char **argv)
         fprintf(stderr, "sin memoria para la vista\n");
         return 1;
     }
+    v.sin_franjas = p.schedule_dinamico;
     if (simular_cada_anio(&p, &P, &r, o.vivo ? al_anio : NULL, &v) != 0) {
+        if (o.vivo)
+            vista_terminar(&v, -1.0);
         fprintf(stderr, "sin memoria durante la simulación\n");
         return 1;
     }

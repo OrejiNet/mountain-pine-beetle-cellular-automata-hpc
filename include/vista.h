@@ -21,6 +21,7 @@ typedef struct {
     int modo, pausa_ms;
     int filas, cols, anios;     /* mapa completo y años de la corrida */
     int procesos, hebras;
+    int sin_franjas;            /* 1: no rotular hebras (schedule dynamic: no tienen filas fijas) */
     int f0, nf, c0, nc;         /* ventana dibujada: filas f0..f0+nf-1, columnas c0..c0+nc-1 */
     double *antes;              /* π del año anterior en la ventana (nf * nc) */
     unsigned char *tuvo;        /* 1 si la celda tuvo escarabajos algún año */
@@ -37,7 +38,8 @@ int vista_iniciar(Vista *v, int modo, int pausa_ms, int filas, int cols, int ani
 void vista_cuadro(Vista *v, const double *val, size_t ancho, int fila0, int col0,
                   int anio, double poblacion, int infestadas);
 
-/* Deja el último cuadro en pantalla, devuelve el cursor e imprime el cierre. */
+/* Deja el último cuadro en pantalla, devuelve el cursor e imprime el cierre.
+ * Con t_computo < 0 (la simulación falló) sólo restaura la terminal. */
 void vista_terminar(Vista *v, double t_computo);
 
 #endif
