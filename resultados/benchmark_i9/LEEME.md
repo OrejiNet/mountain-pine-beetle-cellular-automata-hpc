@@ -3,7 +3,7 @@
 Grilla 256×256, inicial uniforme (bosque ocupado entero). No se mezclan con
 `resultados/benchmark` (i7-11370H): son máquinas distintas.
 
-## Las que usa la presentación: 200 años
+## Las que usan la presentación y el informe: 200 años
 
 - `openmp_windows_200_anios.csv`: OpenMP compilado para Windows (MSYS2, gcc 16.1), con una
   hebra por núcleo físico hasta 8 y dos por núcleo con 16 (afinidad del proceso).
@@ -11,16 +11,23 @@ Grilla 256×256, inicial uniforme (bosque ocupado entero). No se mezclan con
 
 Mediana de 3 corridas intercaladas. Los archivos `_50_anios` son lo mismo con 50 años.
 
-## Las otras que usa la presentación
+## Las otras que usan la presentación y el informe
 
 - `ab_50_anios.csv`: diseño A contra B, 50 años, 5 corridas intercaladas (WSL2). Se cita p = 16, que
   ocupa toda la máquina y es la medición más estable. Modelo: B tarda 50 · (6 filas · 2,27 ms − L) =
   0,68 s más; medido 0,63 s. (2,27 ms = tiempo por fila del diseño A en esa misma corrida.)
 - `desbalance_bsp.csv` (WSL2) y `desbalance_hebras_windows.csv` (8 hebras, núcleos fijos): 5 corridas.
+- `espera_activa.csv`: por qué 4 × 8 es lento. Con `OMP_WAIT_POLICY=passive` baja de 6,04 a 1,95 s (50 años).
+- `region_paralela.csv`: costo de abrir y cerrar una región paralela vacía de OpenMP.
 - `gl_p{2,4,8,16}*`: G y L. Con p = 16 los procesos comparten núcleo y L sube a 69 µs.
 - `calibracion_windows.csv`: `calibrar` con 100 × 10 simulaciones de 70 años, 3 corridas, núcleos fijos.
   La corrida principal (1000 × 50, 16 hebras) tardó 217,4 s y su salida es idéntica, byte a byte, a
   `resultados/calibracion/simulaciones.csv`, hecha en el i7 con Linux.
+
+La carpeta `informe/` la genera `scripts/consolidar_i9.py`: son estos mismos datos, en el formato que leen
+`graficar.py` y `tablas_informe.py`. En `scripts/` están los programas con que se midió, tal como se
+corrieron: los de WSL2 suponen el repositorio compilado en `~/mpb`, y los de Windows, `simular.exe` y
+`calibrar.exe` junto al script.
 
 ## Las de 10 años
 

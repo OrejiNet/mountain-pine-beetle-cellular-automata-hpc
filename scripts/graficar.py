@@ -49,7 +49,7 @@ def aplicar_tema(oscuro):
     plt.rcParams.update({
         "font.size": 10, "axes.edgecolor": TEXTO2, "axes.labelcolor": TEXTO, "xtick.color": TEXTO2,
         "ytick.color": TEXTO2, "axes.grid": True, "grid.color": GRILLA, "grid.linewidth": 0.8,
-        "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False,
+        "axes.axisbelow": True, "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False,
         "lines.linewidth": 2, "lines.markersize": 6, "savefig.bbox": "tight", "savefig.dpi": 200,
         "figure.facecolor": fondo, "axes.facecolor": fondo, "savefig.facecolor": fondo,
         "text.color": TEXTO, "axes.titlecolor": TEXTO, "legend.labelcolor": TEXTO,
@@ -142,6 +142,8 @@ def graficar_escala(archivos, salida, nombre, titulo):
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.5, 3.6))
     maximo = 1
     fisicos = nucleos_fisicos(archivos[0])
+    # con muchas configuraciones p×h, eje x logarítmico y sólo se rotulan las que pasan de 2 hebras por núcleo
+    muchas = any(len(leer_csv(ruta)) > 6 for ruta in archivos)
     for k, ruta in enumerate(archivos):
         d = leer_csv(ruta)
         modo = d[0]["modo"]
@@ -154,9 +156,14 @@ def graficar_escala(archivos, salida, nombre, titulo):
         if modo == "hibrido":
             # las configuraciones p×h usan los mismos núcleos: se separan un poco en x para verlas
             estilo.update(linestyle="none", marker="s")
+            total = list(nuc)
             nuc = [x + (0.6 * nuc[:i].count(x) / (nuc.count(x) - 1) - 0.3 if nuc.count(x) > 1 else 0.0)
                    for i, x in enumerate(nuc)]
+            if muchas:
+                nuc = [t * 1.06 ** (total[:i].count(t) - (total.count(t) - 1) / 2) for i, t in enumerate(total)]
             for k, (x, y, fila) in enumerate(zip(nuc, sp, d)):
+                if muchas and total[k] <= 2 * fisicos:
+                    continue
                 arriba = k % 2 == 1      # alterna arriba/abajo para que las etiquetas no choquen
                 a1.annotate(f"{fila['procesadores']}×{fila['hebras']}", (x, y), textcoords="offset points",
                             xytext=(0, 9 if arriba else -14), ha="center", fontsize=8, color=TEXTO2)
@@ -168,9 +175,18 @@ def graficar_escala(archivos, salida, nombre, titulo):
         a.axvline(fisicos, color=TEXTO2, linewidth=0.8, linestyle=":")
         a.set_xlabel("núcleos usados (procesos × hebras)")
         a.set_xticks(sorted({1, 2, 4, maximo} | {2 ** k for k in range(3, 10) if 2 ** k < maximo}))
-    a1.text(fisicos + 0.1, 0.4, f"{fisicos} núcleos\nfísicos", color=TEXTO2, fontsize=8)
+    if muchas:
+        for a in (a1, a2):
+            a.set_xscale("log", base=2)
+            marcas = [2 ** k for k in range(10) if 2 ** k <= maximo]
+            a.set_xticks(marcas, [str(m) for m in marcas])
+            a.set_xlabel("hebras en total (procesos × hebras)")
+        a1.set_ylim(0, 2 * fisicos)
+        a1.text(fisicos * 1.05, 0.4, f"{fisicos} núcleos\nfísicos", color=TEXTO2, fontsize=8)
+    else:
+        a1.text(fisicos + 0.1, 0.4, f"{fisicos} núcleos\nfísicos", color=TEXTO2, fontsize=8)
     a1.set(ylabel="speedup  T₁ / Tₚ", title="Speedup")
-    a2.set(ylabel="eficiencia  speedup / núcleos", title="Eficiencia", ylim=(0, 1.15))
+    a2.set(ylabel="eficiencia  speedup / hebras" if muchas else "eficiencia  speedup / núcleos", title="Eficiencia", ylim=(0, 1.15))
     a1.legend(loc="upper left", fontsize=8)
     if titulo:
         fig.suptitle(titulo)
@@ -191,7 +207,7 @@ def graficar_ab(archivos, salida, nombre, titulo):
                        if x["diseno"] == dis and int(x["procesadores"]) == p) for p in procs]
             pos = np.arange(len(procs)) + (k - 0.5) * (ancho + 0.02)
             barras = a.bar(pos, ts, ancho, color=SERIE[k], label=f"diseño {dis}")
-            a.bar_label(barras, fmt="%.2f s", fontsize=8, color=TEXTO, padding=2)
+            a.bar_label(barras, fmt="%.2f s" if len(procs) <= 2 else "%.2f", fontsize=8, color=TEXTO, padding=2)
         a.set_xticks(np.arange(len(procs)), [f"p = {p}" for p in procs])
         a.set_title(sub)
         a.grid(axis="x", visible=False)

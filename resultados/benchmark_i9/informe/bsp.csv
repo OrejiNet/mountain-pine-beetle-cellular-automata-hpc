@@ -1,0 +1,6 @@
+modo,procesadores,hebras,diseno,inicial,schedule,inclusion,anios,tiempo_s,min_s,max_s,speedup,eficiencia,w_max,w_min,espera_max
+bsp,1,1,A,uniforme,static,1,200,54.122395,54.117709,54.264959,1.0037,1.0037,,,
+bsp,2,1,A,uniforme,static,1,200,31.819366,30.352964,32.443863,1.7072,0.8536,,,
+bsp,4,1,A,uniforme,static,1,200,20.886035,20.328714,21.704050,2.6009,0.6502,,,
+bsp,8,1,A,uniforme,static,1,200,13.348091,13.320572,13.384575,4.0697,0.5087,,,
+bsp,16,1,A,uniforme,static,1,200,7.127580,7.096331,7.134432,7.6215,0.4763,,,

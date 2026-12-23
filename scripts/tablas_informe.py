@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Genera informe/resultados.tex (macros y tablas) desde resultados/benchmark.
+"""Genera informe/resultados.tex (macros y tablas) desde resultados/benchmark_i9/informe
+(ver scripts/consolidar_i9.py).
 
 Así cada número del informe sale de las mediciones y no se copia a mano.
-    .venv/bin/python scripts/tablas_informe.py [--bench resultados/benchmark] [--salida informe/resultados.tex]
+    .venv/bin/python scripts/tablas_informe.py [--bench resultados/benchmark_i9/informe] [--salida informe/resultados.tex]
 """
 
 import argparse
@@ -33,7 +34,7 @@ def buscar(filas, **cond):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bench", default=os.path.join(RAIZ, "resultados", "benchmark"))
+    ap.add_argument("--bench", default=os.path.join(RAIZ, "resultados", "benchmark_i9", "informe"))
     ap.add_argument("--salida", default=os.path.join(RAIZ, "informe", "resultados.tex"))
     ap.add_argument("--mapa-filas", default="60")
     ap.add_argument("--mapa-anios", default="60")
@@ -50,7 +51,7 @@ def main():
     maquina, nucleos = "procesador de 4 núcleos físicos", 4
     ruta = os.path.join(B, "maquina.txt")
     if os.path.exists(ruta):
-        texto = open(ruta).read()
+        texto = open(ruta, encoding="utf-8").read()
         n = re.search(r"Core\(s\) per socket:\s*(\d+)", texto)
         h = re.search(r"Thread\(s\) per core:\s*(\d+)", texto)
         nucleos = int(n.group(1)) if n else nucleos
@@ -79,11 +80,10 @@ def main():
             macro(f"T{nombre}{palabra}", num(float(f["tiempo_s"])))
     tb1 = float(buscar(bsp, procesadores=1)["tiempo_s"])
     macro("TBSPuno", num(tb1))
-    macro("SpBSPcuatroRel", num(tb1 / float(buscar(bsp, procesadores=4)["tiempo_s"])))
-    macro("BSPunoMasRapido", num(100 * (1 - tb1 / T1), 0))
     ruta_bc = os.path.join(B, "base_comun.csv")
     if os.path.exists(ruta_bc):
         bc = [f for f in leer(ruta_bc) if f["inicial"] == "uniforme" and f["inclusion"] == "1"][0]
+        macro("TSecuencialBSP", num(float(bc["mediana_s"])))
         macro("BaseMin", num(float(bc["min_s"])))
         macro("BaseMax", num(float(bc["max_s"])))
         macro("BaseN", bc["n"])
@@ -91,27 +91,37 @@ def main():
         en_letras = {"1": "uno", "2": "dos", "4": "cuatro", "8": "ocho", "16": "dieciseis"}
         nombre = en_letras[f["procesadores"]].capitalize() + "x" + en_letras[f["hebras"]]
         macro(f"SpHib{nombre}", num(float(f["speedup"])))
+        macro(f"THib{nombre}", num(float(f["tiempo_s"])))
 
-    filas_t = []
-    for etiqueta, filas in (("OpenMP", heb), ("BSP (diseño A)", bsp), ("Híbrido (A)", hib)):
-        for f in filas:
-            p, h = int(f["procesadores"]), int(f["hebras"])
-            nota = " (HT)" if p * h > nucleos else ""
-            filas_t.append(f"{etiqueta} & {p} & {h} & {num(float(f['tiempo_s']))} & "
-                           f"{num(float(f['speedup']))} & {num(float(f['eficiencia']))}{nota} \\\\")
-    out += ["", r"\newcommand{\TablaEscala}{%",
-            r"\begin{tabular}{lrrrrr}", r"\toprule",
-            r"Versión & Procesos & Hebras & Tiempo (s) & Speedup & Eficiencia \\", r"\midrule"]
-    out += filas_t
+    out += ["", r"\newcommand{\TablaEscala}{%", r"\begin{tabular}{rrcrr}", r"\toprule",
+            r"Hebras & Tiempo (s) & mín.--máx. & Speedup & Eficiencia \\", r"\midrule"]
+    for f in heb:
+        h = int(f["hebras"])
+        rango = f"{num(float(f['min_s']))}--{num(float(f['max_s']))}" if f.get("min_s") else "--"
+        out.append(f"{h}{' (HT)' if h > nucleos else ''} & {num(float(f['tiempo_s']))} & "
+                   f"{rango} & {num(float(f['speedup']))} & "
+                   f"{num(float(f['eficiencia']))} \\\\")
+    out += [r"\bottomrule", r"\end{tabular}}"]
+
+    # matriz p x h: speedup y, debajo, el tiempo
+    celdas = {(int(f["procesadores"]), int(f["hebras"])): f for f in bsp + hib}
+    hs = sorted({h for _, h in celdas})
+    out += ["", r"\newcommand{\TablaMatriz}{%", r"\begin{tabular}{l" + "r" * len(hs) + "}", r"\toprule",
+            " & " + " & ".join(f"{h} hebra{'s' if h > 1 else ''}" for h in hs) + r" \\", r"\midrule"]
+    for p in sorted({p for p, _ in celdas}):
+        fila = [celdas.get((p, h)) for h in hs]
+        out.append(f"$p = {p}$ & " + " & ".join(num(float(f["speedup"])) if f else "--" for f in fila) + r" \\")
+        out.append(" & " + " & ".join(r"{\footnotesize\color{gris} " + num(float(f["tiempo_s"]), 1) + " s}" if f else ""
+                                      for f in fila) + r" \\[2pt]")
     out += [r"\bottomrule", r"\end{tabular}}"]
 
     # ---------------------------------------------------------------- G y L
     gl = {}
-    for p in (2, 4, 8):
+    for p in (2, 4, 8, 16):
         ruta = os.path.join(B, f"gl_p{p}.json")
         if os.path.exists(ruta):
             gl[p] = json.load(open(ruta))
-    palabra = {2: "Dos", 4: "Cuatro", 8: "Ocho"}
+    palabra = {2: "Dos", 4: "Cuatro", 8: "Ocho", 16: "Dieciseis"}
     for p, d in gl.items():
         for modo in ("put", "send"):
             macro(f"G{modo}{palabra[p]}Ns", num(d[modo]["G_s"] * 1e9, 1))
@@ -129,27 +139,48 @@ def main():
 
     # ---------------------------------------------------------------- A vs B
     ab = leer(os.path.join(B, "ab.csv"))
-    anios, R, n = 10, 256, 256
-    w_fila = T1 / (anios * R)               # segundos por fila y año (secuencial)
+    R = 256
+    pmax = max(int(f["procesadores"]) for f in ab)
     out += ["", r"\newcommand{\TablaAB}{%", r"\begin{tabular}{llrrrrr}", r"\toprule",
-            r"Inclusión & $p$ & $T_A$ (s) & $T_B$ (s) & $T_B - T_A$ medido (s) & predicho (s) \\",
+            r"Inclusión & $p$ & $T_A$ (s) & $T_B$ (s) & $w_{\text{fila}}$ (ms) & $T_B - T_A$ medido (s) & predicho (s) \\",
             r"\midrule"]
     for inc in ("1", "0"):
         for p in sorted({int(f["procesadores"]) for f in ab}):
-            ta = float(buscar(ab, inclusion=inc, procesadores=p, diseno="A")["tiempo_s"])
+            fa = buscar(ab, inclusion=inc, procesadores=p, diseno="A")
+            ta, anios = float(fa["tiempo_s"]), int(fa.get("anios") or 10)
             tb = float(buscar(ab, inclusion=inc, procesadores=p, diseno="B")["tiempo_s"])
+            w_fila = ta * p / (anios * R)      # segundos por fila y año en esa misma configuración
             halo_b = 2 + int(inc)
             lados = 2 if p > 2 else 1          # procesos interiores recalculan halo arriba y abajo
             L = gl.get(p, gl.get(4, {"send": {"L_s": 0}}))["send"]["L_s"]
             pred = anios * (lados * halo_b * w_fila - L)
             out.append(f"{'sí' if inc == '1' else 'no'} & {p} & {num(ta)} & {num(tb)} & "
-                       f"{num(tb - ta, 3)} & {num(pred, 3)} \\\\")
-            if inc == "1" and p == 4:
+                       f"{num(w_fila * 1e3)} & {num(tb - ta, 3)} & {num(pred, 3)} \\\\")
+            if inc == "1" and p == pmax:
+                macro("WFilaMs", num(w_fila * 1e3, 2))
+                macro("ABta", num(ta))
+                macro("ABtb", num(tb))
                 macro("ABdifMedida", num(tb - ta, 3))
                 macro("ABdifPredicha", num(pred, 3))
                 macro("ABporcentaje", num(100 * (tb - ta) / ta, 1))
     out += [r"\bottomrule", r"\end{tabular}}"]
-    macro("WFilaMs", num(w_fila * 1e3, 2))
+    macro("WFilaSecMs", num(T1 / (int(heb[0].get("anios") or 10) * R) * 1e3, 2))
+
+    # modelo completo w + hG + L del diseño A contra lo medido
+    out += ["", r"\newcommand{\TablaModelo}{%", r"\begin{tabular}{rrrrrr}", r"\toprule",
+            r"$p$ & $w$ (s) & $hG + L$ (s) & predicho (s) & medido (s) & diferencia \\", r"\midrule"]
+    for f in ab:
+        p = int(f["procesadores"])
+        if f["diseno"] != "A" or f["inclusion"] != "1" or p not in gl:
+            continue
+        an, w, med = int(f.get("anios") or 10), float(f["w_max"]), float(f["tiempo_s"])
+        vecinos = 2 if p > 2 else 1
+        # por año: 2 filas de P y 1 de S (con inclusión) a cada vecino, y dos barreras
+        com = an * (vecinos * 3 * 256 * gl[p]["send"]["G_s"] + 2 * gl[p]["send"]["L_s"])
+        out.append(f"{p} & {num(w)} & {num(com, 4)} & {num(w + com)} & {num(med)} & "
+                   f"{num(100 * (w + com - med) / med, 1)}\\,\\% \\\\")
+        macro(f"ModeloDif{palabra[p]}", num(100 * abs(w + com - med) / med, 0))
+    out += [r"\bottomrule", r"\end{tabular}}"]
 
     # ------------------------------------------------------------ desbalance
     de = leer(os.path.join(B, "desbalance.csv"))
@@ -158,7 +189,7 @@ def main():
             r"\midrule"]
     for f in de:
         if f["diseno"] == "S":
-            ver = f"OpenMP $h={f['hebras']}$, \\texttt{{{f['schedule']}}}"
+            ver = f"OpenMP, {f['hebras']} hebras, \\texttt{{{f['schedule']}}}"
             out.append(f"{ver} & {f['inicial']} & {num(float(f['tiempo_s']))} & -- & -- & -- & -- \\\\")
         else:
             wmax, wmin = float(f["w_max"]), float(f["w_min"])
@@ -172,9 +203,11 @@ def main():
         macro("DesStatic", num(st))
         macro("DesDynamic", num(dy))
         macro("DesMejora", num(100 * (st - dy) / st, 0))
+        macro("DesVeces", num(st / dy, 1))
         m = buscar(de, diseno="A", inicial="mancha")
         u = buscar(de, diseno="A", inicial="uniforme")
-        macro("DesManchaRazon", num(float(m["w_max"]) / max(float(m["w_min"]), 1e-9), 1))
+        macro("DesManchaRazon", num(float(m["w_max"]) / max(float(m["w_min"]), 1e-9), 0))
+        macro("DesManchaT", num(float(m["tiempo_s"])))
         macro("DesManchaEspera", num(float(m["espera_max"])))
         macro("DesUnifEspera", num(float(u["espera_max"]), 3))
     except KeyError:
@@ -213,21 +246,22 @@ def main():
         macro("CalNefMin", num(min(nef), 0))
         macro("CalNefMax", num(max(nef), 0))
         out += [r"\bottomrule", r"\end{tabular}}"]
-    ruta = os.path.join(Cdir, "simulaciones.log")
+    # Los tiempos salen de la carpeta de mediciones si están ahí; el posterior es el mismo en
+    # cualquier máquina (la corrida principal da el mismo archivo, byte a byte).
+    Tdir = B if os.path.exists(os.path.join(B, "simulaciones.log")) else Cdir
+    ruta = os.path.join(Tdir, "simulaciones.log")
     if os.path.exists(ruta):
         m = re.search(r"t_total=([\d.]+) hebras=(\d+) muestras=(\d+) replicas=(\d+)", open(ruta).read())
-        macro("CalTiempoMin", num(float(m.group(1)) / 60, 0))
+        macro("CalTiempoMin", num(float(m.group(1)) / 60, 1))
+        macro("CalHebras", m.group(2))
         macro("CalReplicas", m.group(4))
         macro("CalSimulaciones", f"{int(m.group(3)) * int(m.group(4)):,}".replace(",", "\\,"))
-    ruta = os.path.join(Cdir, "escalamiento.csv")
+    ruta = os.path.join(Tdir, "escalamiento.csv")
     if os.path.exists(ruta):
         esc = {int(f["hebras"]): float(f["tiempo_s"]) for f in leer(ruta)}
-        for h, n in ((2, "dos"), (4, "cuatro"), (8, "ocho")):
-            macro(f"CalSp{n}", num(esc[1] / esc[h]))
-        tec = [float(f["tiempo_s"]) for f in leer(os.path.join(Cdir, "techo_hardware.csv"))]
-        macro("CalLentitud", num(tec[1] / tec[0]))
-        macro("CalTecho", num(4 * tec[0] / tec[1], 1))
-        macro("CalFraccionTecho", num(100 * (esc[1] / esc[4]) / (4 * tec[0] / tec[1]), 0))
+        for h, n in ((2, "dos"), (4, "cuatro"), (8, "ocho"), (16, "dieciseis")):
+            if h in esc:
+                macro(f"CalSp{n}", num(esc[1] / esc[h]))
     ruta = os.path.join(Cdir, "sensibilidad_T.csv")
     if os.path.exists(ruta):
         se = leer(ruta)
@@ -245,7 +279,7 @@ def main():
             macro(f"Sens{n}Min", num(min(v)))
         out += [r"\bottomrule", r"\end{tabular}}"]
 
-    with open(a.salida, "w") as f:
+    with open(a.salida, "w", encoding="utf-8", newline="\n") as f:
         cabecera = ["% Generado por scripts/tablas_informe.py — no editar a mano.", ""]
         f.write("\n".join(cabecera + macros + out) + "\n")
     print(f"escrito {a.salida}")

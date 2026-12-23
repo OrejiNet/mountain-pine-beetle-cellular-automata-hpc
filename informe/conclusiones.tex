@@ -5,8 +5,10 @@
   \item El RNG por contador, el doble buffer, la forma \emph{gather} y las sumas en orden fijo hacen que todas las
     versiones (secuencial, OpenMP, BSP A y B, híbrida) den resultados idénticos bit a bit. Además de facilitar la
     verificación, eso hace posible el diseño B, en que dos procesos recalculan las mismas celdas.
-  \item En la máquina local (4 núcleos físicos) obtuvimos speedups de \SpOMPcuatro{} con OpenMP y \SpBSPcuatro{} con
-    BSP usando 4 núcleos, y resultados similares con las combinaciones híbridas. El problema es intensivo en cómputo
+  \item En la máquina local (8 núcleos físicos) obtuvimos un speedup de \SpOMPocho{} con 8 hebras OpenMP, y de
+    \SpBSPdieciseis{} a \SpHibUnoxdieciseis{} con cualquier combinación de procesos BSP y hebras que ocupe las 16
+    hebras de la máquina. Con más hebras que eso ($4\times8$) hay
+    que cambiar cómo esperan en la barrera, o el tiempo se triplica. El problema es intensivo en cómputo
     (2000 pasos estocásticos por celda y año) y la comunicación es pequeña.
   \item El modelo de costo BSP predijo bien la comparación entre diseños: con $L$ del orden de microsegundos,
     ahorrar una barrera (diseño B) no compensa recalcular el halo, y el diseño A es el más rápido. En un clúster, con
@@ -14,13 +16,14 @@
   \item Con carga concentrada, el reparto por bloques deja procesos esperando en la barrera. Dentro de cada proceso,
     \texttt{schedule(dynamic)} lo corrige en buena parte.
   \item Aprendimos que una base secuencial ineficiente infla el speedup: antes de reescribir la microescala, dos hebras
-    en el mismo núcleo físico rendían el doble que una. Medir con cuidado (afinidad, calentamiento, mediana de
-    repeticiones, una base común y no tomar como significativas diferencias menores que la variación entre
-    corridas) fue tan importante como paralelizar.
+    en el mismo núcleo físico rendían el doble que una. También que importa dónde corre cada hebra: con 8, el speedup
+    es \SpOMPocho{} con los núcleos fijos y \SpHibUnoxocho{} en WSL2, donde no se pueden fijar. Medir con cuidado
+    (afinidad, calentamiento, mediana de repeticiones, corridas largas y una base del mismo sistema) fue tan
+    importante como paralelizar.
   \item La calibración contra el patrón real reproduce lo que reportan Liu y Estep: $\gamma_1$ no se puede
     determinar con estos datos y $\varphi$ sí, aunque su valor depende de la edad supuesta de la infestación. Son
-    \CalSimulaciones{} simulaciones independientes, el caso más simple de paralelizar, y aun así el speedup quedó
-    limitado por el hardware (4 procesos independientes también se frenan entre sí) y no por el código.
+    \CalSimulaciones{} simulaciones independientes, el caso más simple de paralelizar, y el speedup llega a
+    \CalSpocho{} con 8 hebras.
 \end{enumerate}
 
 \paragraph{Trabajo futuro.} Calibrar con la imagen original de ScienceBase en vez de la figura del paper, tratar la

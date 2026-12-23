@@ -112,13 +112,13 @@ Experimentos propuestos:
 
 ## Experimentos de rendimiento
 
-**Tamaño base:** grilla de 256 × 256, 10 años, inicial `uniforme` (bosque ocupado entero), semilla 12345. En la máquina del equipo (i7-11370H) tarda ≈ 7 s con 1 hebra. Con 512 × 512 serían ≈ 28 s por corrida, demasiado para repetir cada punto 5 veces en todas las configuraciones.
+**Tamaño base:** grilla de 256 × 256, 200 años, inicial `uniforme` (bosque ocupado entero), semilla 12345. En la máquina de las mediciones (i9-11900K, 8 núcleos) tarda ≈ 55 s con 1 hebra y ≈ 7,5 s con 8.
 
-Todo se corre en una sola máquina multinúcleo. Eso fija el techo: el escalamiento llega hasta los **núcleos físicos** disponibles, y p × hebras nunca debe pasarse de ese número, porque en cuanto hay más procesos que núcleos el tiempo que se mide es de competencia por la CPU y la curva de speedup deja de significar algo.
+Todo se corre en una sola máquina multinúcleo. Eso fija el techo: el escalamiento llega hasta los **núcleos físicos** disponibles, y p × hebras no debería pasar de las hebras de hardware (se mide 4 × 8 sólo para mostrarlo), porque en cuanto hay más, el tiempo que se mide es de competencia por la CPU y la curva de speedup deja de significar algo.
 
-- Escalamiento fuerte de 1 núcleo hasta el máximo de la máquina: sólo OpenMP, sólo BSP e híbrido (4×1, 2×2, 1×4 en los 4 núcleos físicos).
+- Escalamiento fuerte de 1 núcleo hasta el máximo de la máquina: sólo OpenMP, sólo BSP y todas las combinaciones p × h hasta 16, más 4 × 8.
 - **Afinidad:** OpenMP solo con `OMP_PLACES=cores OMP_PROC_BIND=close`. BSP con `mpirun --bind-to none -x OMP_NUM_THREADS` y **sin** `OMP_PROC_BIND`: con *binding* por defecto OpenMPI puede atar cada proceso a un núcleo y amontonar ahí sus hebras, y con `OMP_PROC_BIND` cada proceso ataría sus hebras a los mismos primeros núcleos.
-- Todo se reproduce con `scripts/experimentos.sh` (resultados en `resultados/benchmark/`).
+- Las mediciones están en `resultados/benchmark_i9/` (su `LEEME.md` explica cuáles se usan y con qué scripts se hicieron). `scripts/experimentos.sh` mide la máquina en que se corra.
 - Medición de G y L en la misma máquina, con la advertencia de más arriba.
 - Diseño A contra diseño B.
 - Conviene fijar la frecuencia de la CPU o al menos repetir cada medición varias veces y quedarse con la mediana: en un equipo de escritorio el turbo y el térmico mueven los tiempos más que el paralelismo.

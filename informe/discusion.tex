@@ -26,45 +26,67 @@ cuatro celdas así, menos del 1\,\% de las afectadas. Lo vimos después de medir
 \subsection{Escalamiento fuerte}
 \label{sec:escala}
 
-La tabla~\ref{tab:escala} y la figura~\ref{fig:escala} muestran el escalamiento en el problema base
-($256\times256$, 10 años). La versión secuencial tarda \TSecuencial~s. Con 4 núcleos, OpenMP llega a un speedup
-de \SpOMPcuatro{} (eficiencia \EfOMPcuatro) y BSP con 4 procesos a \SpBSPcuatro{} (eficiencia \EfBSPcuatro).
-Las tres combinaciones híbridas con 4 núcleos ($4\times1$, $2\times2$, $1\times4$) quedan en el mismo rango
-(\SpHibCuatroxuno, \SpHibDosxdos{} y \SpHibUnoxcuatro). En esta máquina no hay diferencia apreciable entre
-repartir el trabajo con procesos o con hebras: el costo está dominado por la microescala, que es local, y la
-comunicación es pequeña (sección~\ref{sec:gl}).
+El problema base es de $256\times256$ celdas y 200 años. La tabla~\ref{tab:escala} muestra OpenMP con los núcleos
+fijos, la tabla~\ref{tab:matriz} todas las combinaciones de procesos BSP y hebras, y la
+figura~\ref{fig:escala} las reúne.
 
 \begin{table}[H]
   \centering
-  \caption{Escalamiento fuerte, grilla $256\times256$, 10 años, bosque ocupado entero (mediana de 5 corridas).
-    El speedup es respecto a la versión secuencial con 1 hebra. HT: más hebras que núcleos físicos (\emph{hyperthreading}).}
+  \caption{Escalamiento fuerte de OpenMP en Windows, con una hebra por núcleo físico hasta 8 (mediana de 3
+    corridas). HT: dos hebras por núcleo (\emph{hyperthreading}).}
   \label{tab:escala}
   \TablaEscala
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Speedup y, debajo, tiempo de $p$ procesos BSP con una o más hebras cada uno (diseño A, WSL2, mediana de 3
+    corridas). La base es la versión secuencial en WSL2, \TSecuencialBSP~s. --: no medido, porque pasa de las 16
+    hebras de la máquina.}
+  \label{tab:matriz}
+  \TablaMatriz
 \end{table}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{escala.pdf}
-  \caption{Speedup y eficiencia contra núcleos usados. La línea punteada vertical marca los 4 núcleos
-    físicos; las configuraciones híbridas usan los mismos 4 núcleos y se separan un poco en el eje
-    horizontal para que se vean.}
+  \caption{Speedup y eficiencia contra el total de hebras. La línea punteada vertical marca los 8 núcleos
+    físicos. Las combinaciones con el mismo total se separan un poco en el eje horizontal para que se vean.}
   \label{fig:escala}
 \end{figure}
 
-\paragraph{Variación entre corridas.} En la máquina de prueba (WSL2 sobre un portátil) el tiempo de una misma corrida
-secuencial varía cerca de $\pm 10$\,\% según el momento: en esta campaña, las \BaseN{} mediciones de la base
-fueron de \BaseMin~s a \BaseMax~s. Para que los speedups de distintos experimentos sean comparables, todos se
-calculan contra la mediana de esas bases (\texttt{scripts/base\_comun.py}). Por la misma razón, diferencias
-menores al 10\,\% no son significativas: BSP con 1 proceso (\TBSPuno~s) aparece \BSPunoMasRapido\,\% más rápido que la
-versión secuencial aunque ejecuta exactamente el mismo código de máquina (lo comprobamos comparando los objetos
-compilados), y al alternar las dos corridas una tras otra la diferencia cambia de signo. Medido contra su propia
-corrida de 1 proceso, BSP con 4 procesos da un speedup de \SpBSPcuatroRel.
+\paragraph{OpenMP escala casi linealmente hasta los 8 núcleos.} El tiempo baja de \TSecuencial~s a \TOMPocho~s, un
+speedup de \SpOMPocho{} (eficiencia \EfOMPocho). Lo que falta para llegar a 8 es poco; la causa más probable es la
+frecuencia del procesador, que baja cuando todos los núcleos están activos. Con 16 hebras, dos por núcleo, sólo
+mejora a \SpOMPdieciseis. Un núcleo con \emph{hyperthreading} no ejecuta sus dos hebras por turnos sino a la vez: cuando
+una deja libre una unidad de cálculo, la otra puede usarla. Aquí queda poco libre, y por eso la ganancia es de
+sólo un 5\,\%.
 
-La eficiencia baja con 4 núcleos aunque casi no hay comunicación. La causa más
-probable es la frecuencia del procesador: con un solo núcleo activo el \emph{turbo} lo lleva a su frecuencia
-máxima, y con los 4 activos la frecuencia baja por consumo y temperatura. Con 8 hebras (dos por núcleo
-físico) OpenMP todavía mejora a \SpOMPocho, porque la microescala deja huecos en la unidad de cómputo que la
-segunda hebra de cada núcleo aprovecha. Esa mejora no es escalamiento: son 4 núcleos, no 8.
+\paragraph{Con toda la máquina ocupada, procesos y hebras rinden lo mismo.} Las cinco combinaciones que suman 16
+($16\times1$, $8\times2$, $4\times4$, $2\times8$ y $1\times16$) tardan entre \THibUnoxdieciseis~s y
+\TBSPdieciseis~s. El costo está dominado por la microescala, que es local, y la comunicación es pequeña
+(sección~\ref{sec:gl}).
+
+\paragraph{Por qué BSP rinde menos entre 2 y 8.} En WSL2 el speedup con 8 en total queda entre \SpBSPocho{} y
+\SpHibDosxcuatro, contra \SpOMPocho{} de OpenMP en Windows. No es un costo de BSP: con un solo proceso y 8 hebras,
+sin ningún mensaje, da \SpHibUnoxocho. Desde Linux los procesadores son virtuales, y es Windows quien decide en qué
+núcleo físico corre cada uno; a veces pone dos en el mismo. En Windows reprodujimos el efecto a propósito: en una
+corrida de 10 años, 4 hebras tardan 0{,}70~s con un núcleo para cada una y 1{,}31~s repartidas en sólo dos
+núcleos. Con 16 en total todas las hebras de hardware están ocupadas y el efecto desaparece.
+
+\paragraph{La combinación $4\times8$.} Tarda \THibCuatroxocho~s, tres veces lo que $4\times4$, y ese resultado es
+extraño: son 32 hebras en una máquina que ejecuta 16 a la vez, así que deberían turnarse y tardar parecido. La causa
+es cómo esperan. Por defecto, una hebra de OpenMP que llega a la barrera no suelta el procesador: se queda
+preguntando si ya puede seguir (\emph{espera activa}), porque así reacciona antes. Cada proceso ve sólo sus 8 hebras,
+cree que caben en la máquina y usa esa espera, que les quita el procesador a las hebras que todavía calculan. Lo
+comprobamos con corridas de 50 años (mediana de 3): $4\times8$ tarda 6{,}04~s con la espera por defecto y 1{,}95~s
+con \texttt{OMP\_WAIT\_POLICY=passive}, que hace dormir a las hebras que esperan, contra 1{,}82~s de $4\times4$. Un
+solo proceso con 32 hebras, que sí nota que no caben, tarda 2{,}04~s sin cambiar nada.
+
+\paragraph{El speedup no depende de los años.} Con el bosque ocupado entero todos los años cuestan casi lo mismo, así
+que simular más tiempo alarga por igual la versión secuencial y la paralela. OpenMP con 8 hebras da 7{,}30 con 10
+años, 7{,}32 con 50 y \SpOMPocho{} con 200. Usamos 200 porque las corridas largas son más repetibles: las
+\BaseN{} mediciones de la base en WSL2 van de \BaseMin~s a \BaseMax~s.
 
 \subsection{Parámetros $G$ y $L$}
 \label{sec:gl}
@@ -72,13 +94,15 @@ segunda hebra de cada núcleo aprovecha. Esa mejora no es escalamiento: son 4 n�
 Medimos $G$ y $L$ con dos patrones de comunicación (tabla~\ref{tab:gl}, figura~\ref{fig:gl}). Con
 \texttt{bsp\_put} (que escribe directamente en la memoria de otro proceso) de una \emph{palabra} ---un
 número--- a la vez, como el programa \emph{bspbench} de Bisseling~\cite{bisseling2020}, cada palabra cuesta
-$G \approx \GputCuatroNs$~ns con $p=4$, unos \GputCuatroFlops{} \emph{flops} (operaciones de punto flotante
+$G \approx \GputOchoNs$~ns con $p=8$, unos \GputOchoFlops{} \emph{flops} (operaciones de punto flotante
 que el procesador podría haber hecho en ese tiempo): es el costo fijo de cada mensaje en BSPonMPI, no el
 \emph{ancho de banda} (los datos por segundo que admite el canal). Con \texttt{bsp\_send} de bloques grandes,
-que es lo que hacen los halos del simulador, $G$ baja a \GsendCuatroNs~ns por \emph{double}
-(\GsendCuatroFlops{} flops), y $L = \LsendCuatroUs$~\textmu s. En ese caso el ajuste lineal es pobre ($R^2$
-bajo; $R^2$ mide qué fracción de la variación de los tiempos explica la recta, y vale 1 si el ajuste es
-perfecto) porque $G\,h$ es pequeño frente a $L$ y al ruido: en una sola máquina, mandar datos es casi gratis.
+que es lo que hacen los halos del simulador, $G$ baja a \GsendOchoNs~ns por \emph{double}
+(\GsendOchoFlops{} flops), y $L = \LsendOchoUs$~\textmu s. En ese caso el ajuste lineal es peor ($R^2$
+más bajo; $R^2$ mide qué fracción de la variación de los tiempos explica la recta, y vale 1 si el ajuste es
+perfecto) porque los tiempos son de decenas de microsegundos y cualquier interrupción del sistema se nota: en una sola
+máquina, mandar datos es casi gratis. Con $p = 16$ los procesos comparten núcleo de a dos y la barrera sube a
+\LsendDieciseisUs~\textmu s.
 
 \begin{table}[H]
   \centering
@@ -97,8 +121,22 @@ perfecto) porque $G\,h$ es pequeño frente a $L$ y al ruido: en una sola máquin
 \end{figure}
 
 Con estos valores, la comunicación de un año del problema base ($h \approx 6n = 1536$ doubles por proceso y
-dos barreras en el diseño A) cuesta del orden de \textbf{decenas de microsegundos}, frente a cientos de
-milisegundos de cómputo por año. Eso explica que BSP escale igual que OpenMP en esta máquina.
+dos barreras en el diseño A) cuesta \textbf{unos 22 microsegundos} con 8 procesos, frente a unos 65 milisegundos
+que tarda el año completo. Por eso, con la máquina ocupada, repartir con procesos rinde igual que con hebras.
+
+La tabla~\ref{tab:modelo} compara el modelo completo, $w + hG + L$ sumado sobre todos los superpasos, con el tiempo
+medido. Con 2 y con 16 procesos la diferencia es de \ModeloDifDos{} y \ModeloDifDieciseis\,\%. Con 4 y 8 el modelo
+se queda corto en \ModeloDifCuatro{} y \ModeloDifOcho\,\%. La comunicación no lo explica, porque es despreciable. Lo que
+falta es espera: tomamos como $w$ el cómputo total del proceso más cargado, y, probablemente por el reparto de núcleos de WSL2,
+el más lento no siempre es el mismo, y cada superpaso dura lo que tarda el más lento \emph{de ese} superpaso.
+
+\begin{table}[H]
+  \centering
+  \caption{Modelo de costo BSP contra lo medido: diseño A con inclusión, 50 años. $w$ es el cómputo medido del
+    proceso más cargado; $hG + L$ usa los valores de \texttt{bsp\_send} de la tabla~\ref{tab:gl}.}
+  \label{tab:modelo}
+  \TablaModelo
+\end{table}
 
 \subsection{Diseño A contra diseño B}
 
@@ -108,28 +146,32 @@ entonces
 \begin{equation}
   T_B - T_A \approx \text{años} \times \bigl(\text{filas extra} \times w_{\text{fila}} - L\bigr),
 \end{equation}
-con $w_{\text{fila}} \approx \WFilaMs$~ms (tiempo secuencial por fila y año). Un proceso interior recalcula
+donde $w_{\text{fila}}$ es lo que tarda un proceso en una fila durante un año. Lo sacamos del diseño A con el mismo
+$p$, porque no es constante: es \WFilaSecMs~ms en la versión secuencial y \WFilaMs~ms con 16 procesos, que
+comparten núcleo de a dos. Un proceso interior recalcula
 $2(2+inc)$ filas por año; con $p=2$ los dos procesos están en el borde del mapa y recalculan la mitad.
 
 \begin{table}[H]
   \centering
-  \caption{Diseño A contra diseño B (1 hebra por proceso). La predicción usa $w_{\text{fila}}$ y el $L$ medido.}
+  \caption{Diseño A contra diseño B (50 años, 1 hebra por proceso, mediana de 5 corridas). La predicción usa $w_{\text{fila}}$ y el $L$ medido.}
   \label{tab:ab}
-  \TablaAB
+  \small\TablaAB
 \end{table}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.9\textwidth]{ab.pdf}
-  \caption{Tiempo total de los diseños A y B con 2 y 4 procesos, con y sin inclusión estocástica.}
+  \caption{Tiempo total de los diseños A y B con 2, 4, 8 y 16 procesos, con y sin inclusión estocástica.}
   \label{fig:ab}
 \end{figure}
 
-Con inclusión y $p=4$, B es \ABdifMedida~s más lento que A (\ABporcentaje\,\%), y el modelo predice
-\ABdifPredicha~s. Como $L$ medido es del orden de 10~\textmu s y recalcular una fila cuesta del orden de
+Con inclusión y $p=16$, B tarda \ABtb~s y A \ABta~s: B es \ABdifMedida~s más lento (\ABporcentaje\,\%), y el modelo
+predice \ABdifPredicha~s. Como $L$ es del orden de microsegundos y recalcular una fila cuesta
 milisegundos, \textbf{el diseño A es el mejor en esta máquina}. B sólo convendría si $L$ fuera comparable con
 el costo de recalcular el halo: por ejemplo, en un clúster con una red lenta y un problema con menos trabajo
-por celda. Con $p = 2$ las diferencias son del tamaño del ruido de medición.
+por celda. Nos apoyamos en $p = 16$ porque es la medición más estable. Con $p = 2$ y $p = 4$ una misma
+configuración varía entre corridas tanto como la diferencia entre diseños, por el reparto de núcleos de WSL2
+(sección~\ref{sec:escala}); aun así, en ningún caso la mediana de B es menor que la de A.
 
 \subsection{Desbalance de carga}
 
@@ -140,8 +182,8 @@ y la figura~\ref{fig:desbalance} lo muestran.
 
 \begin{table}[H]
   \centering
-  \caption{Desbalance de carga: BSP con 4 procesos (diseño A) con carga pareja y con la mancha, y OpenMP con 4
-    hebras sobre la mancha con \texttt{schedule(static)} y \texttt{schedule(dynamic)}.}
+  \caption{Desbalance de carga: BSP con 16 procesos (diseño A) con carga pareja y con la mancha, y OpenMP con 8
+    hebras sobre la mancha con \texttt{schedule(static)} y \texttt{schedule(dynamic)}. 50 años, mediana de 5 corridas.}
   \label{tab:desbalance}
   \small\TablaDesbalance
 \end{table}
@@ -150,19 +192,19 @@ y la figura~\ref{fig:desbalance} lo muestran.
   \centering
   \includegraphics[width=\textwidth]{desbalance.pdf}
   \caption{Izquierda: cómputo $w$ del proceso más y menos cargado y la mayor espera en \texttt{bsp\_sync}. Derecha:
-    OpenMP con 4 hebras sobre la mancha.}
+    OpenMP con 8 hebras sobre la mancha.}
   \label{fig:desbalance}
 \end{figure}
 
-Con carga pareja los 4 procesos computan lo mismo, pero no a la misma velocidad: los núcleos no
-corren a la misma frecuencia, y el más rápido espera \DesUnifEspera~s en total en las barreras. Con la mancha, el proceso más cargado computa \DesManchaRazon{} veces lo del menos
-cargado, y éste pasa \DesManchaEspera~s esperando en \texttt{bsp\_sync}: el superpaso dura lo que el más lento
+Con carga pareja los 16 procesos computan casi lo mismo, y la mayor espera en las barreras es de
+\DesUnifEspera~s en total. Con la mancha, el proceso más cargado computa \DesManchaRazon{} veces lo del menos
+cargado, y éste pasa \DesManchaEspera{} de los \DesManchaT~s esperando en \texttt{bsp\_sync}: el superpaso dura lo que el más lento
 ($w = \max_p w_p$), tal como dice el modelo BSP. El reparto por bloques no puede corregir esto sin mover
 filas entre procesos (reparto dinámico, o por peso: dar menos filas a quien tiene más celdas infestadas), lo
 que dejamos como trabajo futuro.
 
 Dentro de un proceso sí hay una solución simple: con \texttt{schedule(dynamic)} las hebras toman filas a medida
-que terminan, y el tiempo con 4 hebras baja de \DesStatic~s a \DesDynamic~s (\DesMejora\,\% menos). El costo de \texttt{dynamic} es repartir
+que terminan, y el tiempo con 8 hebras baja de \DesStatic~s a \DesDynamic~s (\DesVeces{} veces más rápido). El costo de \texttt{dynamic} es repartir
 fila por fila en tiempo de ejecución, que es despreciable frente a los milisegundos de microescala de cada fila.
 
 \subsection{Calibración con datos reales}
@@ -214,14 +256,11 @@ Esta elección usa los mismos datos con que se calibra, así que todo el posteri
 \paragraph{Cómputo paralelo.} El programa \texttt{calibrar} corre las \CalSimulaciones{} simulaciones
 (\CalMuestras{} muestras $\times$ \CalReplicas{} réplicas) repartiendo pares (muestra, réplica) entre hebras con
 \texttt{schedule(dynamic)}; la réplica $r$ de la muestra $k$ usa una semilla propia y las sumas se hacen en
-orden, así que el resultado es idéntico con cualquier número de hebras (test). Con 4 hebras tardó
-\CalTiempoMin~minutos. El speedup es \CalSpdos{} con 2 hebras, \CalSpcuatro{} con 4 y \CalSpocho{} con 8, menor que en
-el simulador. Para ver si el límite está en el código o en la máquina, corrimos 4 procesos independientes de una
-hebra a la vez, sin nada compartido entre ellos: cada uno tarda \CalLentitud{} veces lo que tarda solo. Ese es un
-límite del hardware (frecuencia más baja con todos los núcleos activos, caché L3 compartida ---la memoria
-rápida del procesador que usan todos los núcleos--- o límites de energía
-de WSL2; no medimos cuál pesa más), y deja un techo práctico de $\approx\CalTecho$ con 4 núcleos, del cual
-\texttt{calibrar} alcanza el \CalFraccionTecho\,\%.
+orden, así que el resultado es idéntico con cualquier número de hebras (test). Con \CalHebras{} hebras tardó
+\CalTiempoMin~minutos. También lo corrimos en otro equipo (un i7-11370H con Linux) y el archivo con las
+\CalMuestras{} muestras es idéntico, byte a byte. El speedup, medido con 1000 simulaciones, es \CalSpdos{} con 2
+hebras, \CalSpcuatro{} con 4, \CalSpocho{} con 8 y \CalSpdieciseis{} con 16: las simulaciones son independientes y
+no se comunican, así que el único límite son los núcleos.
 
 \begin{table}[H]
   \centering

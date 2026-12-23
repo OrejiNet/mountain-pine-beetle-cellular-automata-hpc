@@ -26,7 +26,7 @@ Detalles: [`docs/modelo.md`](docs/modelo.md) y [`docs/paralelizacion.md`](docs/p
 |---|---|---|
 | [`primera-presentacion.html`](docs/presentacion/primera-presentacion.html) | 30 nov 2026 | La idea: el sistema, las tres reglas y la paralelización híbrida. 17 diapositivas. |
 | [`borrador-diciembre.html`](docs/presentacion/borrador-diciembre.html) | dic 2026 | La anterior más las diapositivas de resultados, antes de reestructurarlas. 22 diapositivas; no se presentó. |
-| [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 22 dic 2026 | La defensa del proyecto: código y resultados. 22 diapositivas; también en [PDF](docs/presentacion/segunda-presentacion.pdf). |
+| [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 22 dic 2026 | La defensa del proyecto: código y resultados. 23 diapositivas; también en [PDF](docs/presentacion/segunda-presentacion.pdf). |
 
 ## Estructura
 
@@ -49,7 +49,7 @@ apps/
 tests/              test_modelo.c (modelo y OpenMP), test_cli.sh, test_bsp.c (BSP), hola_bsp.c
 scripts/            instalar_bsponmpi.sh, benchmark.py, experimentos.sh, graficar.py
 datos/              mapas de entrada (.csv)
-resultados/         salidas (se versionan benchmark, que usa el informe, y benchmark_i9, que usa la presentación)
+resultados/         salidas (se versionan benchmark_i9, que usan el informe y la presentación, y benchmark, la campaña anterior en un i7)
 informe/            informe en LaTeX (plantilla USACH/DIINF) y figuras
 docs/               modelo, paralelización, referencias, imágenes, presentación
   recorrido/        explicación del código pieza por pieza (alto nivel y línea por línea)
@@ -81,17 +81,18 @@ OMP_NUM_THREADS=4 ./build/simular --filas 256 --cols 256 --anios 10 --inicial un
 mpirun --bind-to none -np 4 ./build/simular_bsp --filas 256 --cols 256 --diseno A
 OMP_NUM_THREADS=2 mpirun --bind-to none -x OMP_NUM_THREADS -np 2 ./build/simular_bsp --diseno B   # híbrido 2 × 2
 
-bash scripts/experimentos.sh                                     # todas las mediciones del informe (~35 min)
+bash scripts/experimentos.sh                                     # todas las mediciones en la máquina propia (~35 min)
 ```
 
 Regenerar figuras, tablas e informe (sin la máquina en uso durante las mediciones):
 
 ```bash
 OMP_NUM_THREADS=4 ./build/simular --filas 60 --cols 60 --anios 60 --inicial centro --salida resultados/mapa60
-B=resultados/benchmark
+python scripts/consolidar_i9.py                   # ordena resultados/benchmark_i9 para el informe
+B=resultados/benchmark_i9/informe
 for T in claro oscuro; do G=".venv/bin/python scripts/graficar.py --tema $T --salida informe/figuras"
   $G escala $B/hebras.csv $B/bsp.csv $B/hibrido.csv; $G ab $B/ab.csv; $G desbalance $B/desbalance.csv
-  $G gl $B/gl_p2.json $B/gl_p4.json; $G mapa resultados/mapa60/final.csv; $G series resultados/mapa60/series.csv
+  $G gl $B/gl_p2.json $B/gl_p4.json $B/gl_p8.json; $G mapa resultados/mapa60/final.csv; $G series resultados/mapa60/series.csv
 done
 .venv/bin/python scripts/tablas_informe.py        # informe/resultados.tex (mapa 60×60, 60 años por defecto)
 cd informe && latexmk -pdf informe.tex

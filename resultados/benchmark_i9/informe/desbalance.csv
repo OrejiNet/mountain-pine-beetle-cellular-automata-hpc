@@ -1,0 +1,5 @@
+modo,procesadores,hebras,diseno,inicial,schedule,inclusion,anios,tiempo_s,min_s,max_s,speedup,eficiencia,w_max,w_min,espera_max
+desbalance,16,1,A,uniforme,static,1,50,1.824030,1.803015,2.217812,7.5106,0.4694,1.716784,1.679050,0.144899
+desbalance,16,1,A,mancha,static,1,50,0.526961,0.495567,0.598701,2.6025,0.1627,0.508393,0.007457,0.519458
+desbalance,1,8,S,mancha,static,1,50,0.614000,0.610000,0.630000,,,,,
+desbalance,1,8,S,mancha,dynamic,1,50,0.206000,0.203000,0.210000,,,,,

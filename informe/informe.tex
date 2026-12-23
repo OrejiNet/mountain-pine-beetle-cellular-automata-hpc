@@ -1,7 +1,7 @@
 % Informe del laboratorio — Computación Paralela, USACH / DIINF
 % Compilar:  cd informe && latexmk -pdf informe.tex
-% Las cifras y tablas de resultados se generan desde resultados/benchmark con
-%   ../.venv/bin/python ../scripts/tablas_informe.py   (escribe resultados.tex)
+% Las cifras y tablas de resultados se generan desde resultados/benchmark_i9 con
+%   ../.venv/bin/python ../scripts/consolidar_i9.py && ../.venv/bin/python ../scripts/tablas_informe.py
 \documentclass[11pt,letterpaper]{article}
 
 \usepackage[utf8]{inputenc}
@@ -107,10 +107,11 @@ en orden fijo, las versiones secuencial, OpenMP y BSP producen resultados \emph{
 para cualquier número de hebras y procesos, lo que verificamos con tests automáticos. Comparamos dos
 diseños BSP: A, que copia del proceso vecino una franja angosta de filas y sincroniza dos veces por año,
 y B, que copia una franja más ancha, sincroniza una sola vez y a cambio recalcula filas que no le
-corresponden. En la máquina de prueba (4 núcleos físicos) el programa corre \SpOMPcuatro{} veces más
-rápido que la versión secuencial con 4 hebras OpenMP y \SpBSPcuatro{} veces con 4 procesos BSP;
-medimos el costo de enviar cada número, $G = \GsendCuatroNs$~ns, y el de cada sincronización,
-$L = \LsendCuatroUs$~\textmu s, con 4 procesos. Por último, calibramos dos parámetros de dispersión
+corresponden. En la máquina de prueba (8 núcleos físicos) el programa corre \SpOMPocho{} veces más
+rápido que la versión secuencial con 8 hebras OpenMP, y entre \SpBSPdieciseis{} y \SpHibUnoxdieciseis{} veces con
+las combinaciones de procesos BSP y hebras que suman 16;
+medimos el costo de enviar cada número, $G = \GsendOchoNs$~ns, y el de cada sincronización,
+$L = \LsendOchoUs$~\textmu s, con 8 procesos. Por último, calibramos dos parámetros de dispersión
 ---$\gamma_1$, la fracción que emigra, y $\varphi$, la supervivencia al colonizar--- contra el patrón real
 de la figura~26 del paper, con el mismo método estadístico que sus autores y \CalSimulaciones{}
 simulaciones en paralelo: como en el paper, $\gamma_1$ no queda determinado por los datos y $\varphi$
@@ -215,19 +216,22 @@ $\pi^* = 1 - d/b = 0{,}8$, que verificamos con un test.
 
 \paragraph{2. Inclusión.} Con $w$ el número de vecinas afectadas ($\pi>0$), más 1 si la celda está
 afectada, y $d_{\max}$ la mayor diferencia de densidad con sus vecinas, la celda participa en la
-dispersión con probabilidad $p_I = \frac{w}{1+w}\,d_{\max}$ (ec.~2.1 de~\cite{liu2025}).
+dispersión con probabilidad $p_I = \frac{w}{1+w}\,d_{\max}$ (ec.~2.1 de~\cite{liu2025}; esta $w$ es la del paper
+y no tiene relación con el cómputo $w$ del modelo BSP). Sea $I(x) = 1$ si participa y $0$ si no.
 
 \paragraph{3. Emisión.} Para cada celda incluida, con $m$ incluidas en $V(x)$ y $\bar\pi$ la media
-sobre ellas: si $\pi_x \ge \bar\pi_x$, emite $e_x = \gamma_1(\pi_x - \bar\pi_x)$ y entrega
+sobre ellas: si $\pi_x > 0$ y $\pi_x \ge \bar\pi_x$, emite $e_x = \gamma_1(\pi_x - \bar\pi_x)$ y entrega
 $s_x = \gamma_2 e_x/m$ a cada incluida de su vecindad (también a sí misma).
 
-\paragraph{4. Actualización.} Cada celda junta lo que le llega, $\ell_x = \sum_{k\in V(x)} s_k$. Una
+\paragraph{4. Actualización.} Cada celda incluida junta lo que le llega, $\ell_x = I(x)\sum_{k\in V(x)} s_k$;
+las no incluidas no emiten ni reciben, y no cambian. Una
 \emph{contribuyente} (una celda que emitió, $e_x > 0$) queda en $\pi_x - e_x + \ell_x$. Una no contribuyente que recibe sobrevive a la
 dispersión con probabilidad
 \begin{equation}
   p_S = \varphi + \rho\,\frac{4}{\pi}\arctan(\pi_x + \ell_x), \qquad \varphi + \rho \le 1,
 \end{equation}
-y queda en $\pi_x + \ell_x$; si no, queda en 0 (ec.~2.3 de~\cite{liu2025}). Al final se trunca a 1.
+donde el $\pi$ de $4/\pi$ es el número $3{,}14\ldots$ y no una densidad. Si sobrevive queda en $\pi_x + \ell_x$; si no,
+en 0 (ec.~2.3 de~\cite{liu2025}). Al final se trunca a 1.
 
 \paragraph{Frontera.} Absorbente: fuera del mapa hay celdas auxiliares con densidad 0 que reciben su
 parte de las celdas del borde pero nunca emiten. En el código son el \emph{relleno} de los arreglos:
@@ -249,7 +253,7 @@ $\gamma_1=\gamma_2=0{,}8$, $\varphi=\rho=1/3$.
     diferencia con el paper y cambia la dinámica en manchas grandes (la media es local, no de toda la
     mancha).
   \item \textbf{Inclusión y supervivencia como en el paper}, con opciones para apagarlas
-    (\texttt{--sin-inclusion}, \texttt{--supervivencia nuevas}).
+    (\texttt{-{}-sin-inclusion}, \texttt{-{}-supervivencia nuevas}).
   \item \textbf{$p_S$ con el factor $4/\pi$}, evaluada en la densidad tras recibir, como en el ejemplo
     de la §2.1.8 del paper.
   \item \textbf{Sin estacionalidad} (las tasas no cambian a lo largo del año), y $X(0)=\operatorname{round}(\pi C)$.
@@ -322,6 +326,11 @@ cada hebra termina la anterior. La microescala usa \texttt{schedule(runtime)}, q
 ejecutar, para poder comparar los dos: las celdas vacías se saltan, así que con una infestación concentrada
 el trabajo por fila es muy desigual.\par}
 
+Hay unas cinco regiones paralelas por año, pero las hebras no se crean cada vez: la biblioteca de OpenMP las crea en la
+primera región y después quedan esperando la siguiente. Abrir y cerrar una región vacía cuesta 0{,}9~\textmu s con 8
+hebras en WSL2 y 40~\textmu s en Windows. Son, como mucho, 0{,}2~ms por año, frente a los 37~ms que tarda un año
+con 8 hebras: menos del 1\,\%.
+
 \subsection{BSP con BSPonMPI}
 \label{sec:bsp}
 
@@ -364,32 +373,36 @@ a la vez).
 \section{Metodología experimental}
 
 \begin{itemize}
-  \item \textbf{Máquina:} \Maquina, WSL2 (el subsistema de Windows que ejecuta Linux en una máquina virtual
-    liviana), GCC~15.2 (\texttt{-O2}), OpenMPI~5 (una implementación de MPI) y BSPonMPI~1.x compilado
-    localmente.
-  \item \textbf{Problema base:} grilla de $256\times256$, 10 años, bosque completamente ocupado con densidades
-    al azar en $[0{,}2;\,0{,}8]$ (carga pareja), inclusión activada, semilla fija.
-  \item \textbf{Repeticiones:} una corrida de \emph{calentamiento} descartada (para que la caché y la
-    frecuencia del procesador se estabilicen) y la mediana de 5 corridas. El tiempo es el
-    del bucle de años (\texttt{omp\_get\_wtime} / \texttt{bsp\_time}), sin E/S.
+  \item \textbf{Máquina:} \Maquina. BSP se midió en WSL2 (el subsistema de Windows que ejecuta Linux en una
+    máquina virtual liviana), con GCC~15.2 (\texttt{-O2}), OpenMPI~5 (una implementación de MPI) y BSPonMPI~1.x
+    compilado localmente. OpenMP se midió con el mismo código compilado para Windows (GCC~16.1, \texttt{-O2}),
+    donde sí se puede fijar cada hebra a un núcleo físico.
+  \item \textbf{Problema base:} grilla de $256\times256$, 200 años, bosque completamente ocupado con densidades
+    al azar en $[0{,}2;\,0{,}8]$ (carga pareja), inclusión activada, semilla fija. La comparación de diseños y el
+    desbalance usan 50 años.
+  \item \textbf{Repeticiones:} la mediana de 3 corridas en el escalamiento y de 5 en la comparación de diseños y
+    el desbalance, alternando las configuraciones para que un cambio momentáneo de la máquina no afecte sólo a una.
+    Las series de BSP y la del desbalance parten con una corrida de \emph{calentamiento} descartada (para que la
+    caché y la frecuencia del procesador se estabilicen). El tiempo es el del bucle de años
+    (\texttt{omp\_get\_wtime} / \texttt{bsp\_time}), sin E/S.
   \item \textbf{Speedup} (aceleración) = tiempo secuencial / tiempo paralelo, con la versión secuencial de 1
-    hebra y la misma configuración del modelo, usando como base la mediana de todas las corridas secuenciales de
-    la campaña (ver la variación entre corridas en la sección~\ref{sec:escala}); \textbf{eficiencia} = speedup /
-    núcleos usados (1 sería un aprovechamiento perfecto de cada núcleo).
-  \item \textbf{Afinidad} (a qué núcleo queda fijada cada hebra o proceso): OpenMP con un \emph{lugar} ---el
-    conjunto de núcleos donde puede correr una hebra--- por núcleo físico, dejando al final el núcleo 0 (que en
-    WSL2 atiende al sistema), y \texttt{OMP\_PROC\_BIND=close} (hebras en núcleos contiguos); BSP con
-    \texttt{mpirun --bind-to none} (los procesos no quedan fijados a ningún núcleo) y sin
+    hebra, la misma configuración del modelo y el mismo sistema: OpenMP se compara con el secuencial de Windows y
+    BSP con el de WSL2 (sección~\ref{sec:escala}); \textbf{eficiencia} = speedup / hebras en total (1 sería un
+    aprovechamiento perfecto).
+  \item \textbf{Afinidad} (a qué núcleo queda fijada cada hebra o proceso): en OpenMP el programa sólo puede usar
+    una hebra de hardware por núcleo físico hasta 8 hebras, y dos por núcleo con 16. BSP usa
+    \texttt{mpirun -{}-bind-to none} (los procesos no quedan fijados a ningún núcleo) y no define
     \texttt{OMP\_PROC\_BIND} (así OpenMPI no amontona las hebras de un proceso en un núcleo).
-  \item \textbf{Límite:} $p \times \text{hebras} \le 4$ núcleos físicos, con $p$ el número de procesos. Con 8
-    hebras se usa \emph{hyperthreading} ---dos hebras de hardware que comparten un mismo núcleo físico--- y se
-    reporta aparte.
+  \item \textbf{Combinaciones:} todas las de procesos $\times$ hebras por proceso, en potencias de 2 y hasta 16
+    en total, y además $4 \times 8$, que supera las 16 hebras de la máquina. Con 16 se usa
+    \emph{hyperthreading} ---dos hebras de hardware que comparten un mismo núcleo físico---.
   \item \textbf{Calibración:} grilla de $30\times30$, \CalMuestras{} muestras ---pares de valores sorteados--- de $(\gamma_1,\varphi)$ $\times$
-    \CalReplicas{} réplicas, 70 años, con el programa \texttt{calibrar} (OpenMP sobre las simulaciones); todo se
-    reproduce con \texttt{scripts/calibracion.sh} (sección~\ref{sec:calibracion}).
+    \CalReplicas{} réplicas, 70 años, con el programa \texttt{calibrar} (OpenMP sobre las simulaciones). Los
+    resultados se reproducen con \texttt{scripts/calibracion.sh} y los tiempos, con los programas de
+    \texttt{resultados/benchmark\_i9/scripts} (sección~\ref{sec:calibracion}).
 \end{itemize}
 
-\paragraph{Una base secuencial honesta.} En las primeras mediciones, dos hebras en el \emph{mismo} núcleo físico
+\paragraph{Una base secuencial honesta.} En las primeras mediciones, hechas en otro equipo (un Intel i7-11370H), dos hebras en el \emph{mismo} núcleo físico
 rendían el doble que una. Eso indicaba que una sola hebra no aprovechaba el núcleo: cada réplica de la
 microescala es una cadena de operaciones dependientes con saltos impredecibles (bifurcaciones \texttt{if}
 cuyo resultado el procesador no logra anticipar, lo que lo obliga a detenerse). Reescribimos el bucle para

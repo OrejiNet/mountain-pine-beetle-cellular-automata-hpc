@@ -1,0 +1,12 @@
+modo,procesadores,hebras,diseno,inicial,schedule,inclusion,anios,tiempo_s,min_s,max_s,speedup,eficiencia,w_max,w_min,espera_max
+hibrido,1,2,A,uniforme,static,1,200,31.502072,28.903202,31.699560,1.7244,0.8622,,,
+hibrido,1,4,A,uniforme,static,1,200,18.466207,18.365977,18.744944,2.9418,0.7354,,,
+hibrido,2,2,A,uniforme,static,1,200,18.162972,17.377848,18.388013,2.9909,0.7477,,,
+hibrido,1,8,A,uniforme,static,1,200,12.144731,11.981567,12.241309,4.4730,0.5591,,,
+hibrido,2,4,A,uniforme,static,1,200,12.021996,12.004554,12.397009,4.5186,0.5648,,,
+hibrido,4,2,A,uniforme,static,1,200,12.628379,12.552042,12.707195,4.3017,0.5377,,,
+hibrido,1,16,A,uniforme,static,1,200,6.984628,6.975625,6.996639,7.7775,0.4861,,,
+hibrido,2,8,A,uniforme,static,1,200,6.994769,6.981775,6.999410,7.7662,0.4854,,,
+hibrido,4,4,A,uniforme,static,1,200,7.027085,7.008931,7.040714,7.7305,0.4832,,,
+hibrido,8,2,A,uniforme,static,1,200,7.024580,7.016008,7.050946,7.7333,0.4833,,,
+hibrido,4,8,A,uniforme,static,1,200,22.219949,21.855982,23.032164,2.4448,0.0764,,,

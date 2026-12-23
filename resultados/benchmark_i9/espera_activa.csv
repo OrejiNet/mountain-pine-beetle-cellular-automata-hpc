@@ -1,0 +1,7 @@
+procesadores,hebras,espera_openmp,anios,t1_s,t2_s,t3_s,mediana_s
+4,4,por defecto,50,1.821,1.875,1.763,1.821
+4,4,pasiva,50,1.782,1.878,1.765,1.782
+4,8,por defecto,50,6.044,6.224,5.672,6.044
+4,8,pasiva,50,1.952,1.974,1.941,1.952
+1,32,por defecto,50,2.048,2.037,2.035,2.037
+1,32,pasiva,50,2.079,2.040,2.019,2.040
