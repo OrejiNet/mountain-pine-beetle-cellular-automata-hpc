@@ -86,7 +86,7 @@ forma concreta del stencil es la pieza 2.
 
 Una consecuencia concreta: **el número de procesadores lo limitan las filas, no
 las celdas.** Cada procesador necesita al menos `halo` filas propias, y por eso
-`bsp_sim.c:244` aborta cuando no alcanza. Con 30 filas y el diseño B no se
+`bsp_sim.c:302` aborta cuando no alcanza. Con 30 filas y el diseño B no se
 pueden pasar de 10 procesadores, por muchas columnas que tenga el mapa.
 
 **Grilla.** El arreglo en memoria: el mapa **más** el relleno. Es más grande
@@ -388,7 +388,7 @@ deja el `double` más cercano al tercio exacto.
 ```
 
 `const Params *`: no modifica nada, sólo revisa. Lo llaman
-[`src/cli.c:76`](../../src/cli.c), [`apps/calibrar.c:115`](../../apps/calibrar.c)
+[`src/cli.c:89`](../../src/cli.c), [`apps/calibrar.c:115`](../../apps/calibrar.c)
 y siete aserciones de [`tests/test_modelo.c`](../../tests/test_modelo.c).
 
 ## `src/params.c` — 24 líneas
@@ -466,7 +466,7 @@ problema.
 23      return 0;
 ```
 
-**Convención de retorno:** devuelve `1` al fallar, no `-1`. Por eso `cli.c:76`
+**Convención de retorno:** devuelve `1` al fallar, no `-1`. Por eso `cli.c:89`
 tiene que traducir: `return params_validar(p) ? -1 : 0;`.
 
 ## `include/grilla.h` — 44 líneas
