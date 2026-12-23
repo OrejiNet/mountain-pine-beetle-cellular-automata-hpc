@@ -26,7 +26,7 @@ Detalles: [`docs/modelo.md`](docs/modelo.md) y [`docs/paralelizacion.md`](docs/p
 |---|---|---|
 | [`primera-presentacion.html`](docs/presentacion/primera-presentacion.html) | 30 nov 2026 | La idea: el sistema, las tres reglas y la paralelización híbrida. 17 diapositivas. |
 | [`borrador-diciembre.html`](docs/presentacion/borrador-diciembre.html) | dic 2026 | La anterior más las diapositivas de resultados, antes de reestructurarlas. 22 diapositivas; no se presentó. |
-| [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 21 dic 2026 | La defensa del proyecto: código y resultados. 22 diapositivas; también en [PDF](docs/presentacion/segunda-presentacion.pdf). |
+| [`segunda-presentacion.html`](docs/presentacion/segunda-presentacion.html) | 22 dic 2026 | La defensa del proyecto: código y resultados. 22 diapositivas; también en [PDF](docs/presentacion/segunda-presentacion.pdf). |
 
 ## Estructura
 
@@ -49,7 +49,7 @@ apps/
 tests/              test_modelo.c (modelo y OpenMP), test_cli.sh, test_bsp.c (BSP), hola_bsp.c
 scripts/            instalar_bsponmpi.sh, benchmark.py, experimentos.sh, graficar.py
 datos/              mapas de entrada (.csv)
-resultados/         salidas (sólo se versiona resultados/benchmark, que usa el informe)
+resultados/         salidas (se versionan benchmark, que usa el informe, y benchmark_i9, que usa la presentación)
 informe/            informe en LaTeX (plantilla USACH/DIINF) y figuras
 docs/               modelo, paralelización, referencias, imágenes, presentación
   recorrido/        explicación del código pieza por pieza (alto nivel y línea por línea)

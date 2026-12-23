@@ -14,6 +14,7 @@ resultados/*
 !resultados/.gitkeep
 # las mediciones del informe sí se versionan
 !resultados/benchmark/
+!resultados/benchmark_*/
 
 # Datos pesados (descargar aparte, ver docs/modelo.md)
 datos/*.tif

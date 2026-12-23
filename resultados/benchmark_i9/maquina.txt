@@ -1,0 +1,7 @@
+Tue Dec 22 22:17:39 -03 2026
+Model name:                              11th Gen Intel(R) Core(TM) i9-11900K @ 3.50GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      8
+Socket(s):                               1
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+6.18.58.1-microsoft-standard-WSL2

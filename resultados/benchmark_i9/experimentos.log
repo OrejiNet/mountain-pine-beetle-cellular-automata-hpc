@@ -1,0 +1,75 @@
+modo hebras: grilla 256x256, 10 años, 5 repeticiones; 8 núcleos físicos
+  p=1 h=1 S uniforme static inc=1               t=   2.793 s
+  p=1 h=2 S uniforme static inc=1               t=   1.426 s
+  p=1 h=4 S uniforme static inc=1               t=   0.821 s
+  p=1 h=8 S uniforme static inc=1               t=   0.592 s
+  p=1 h=16 S uniforme static inc=1              t=   0.347 s
+escrito resultados/benchmark_i9/hebras.csv
+modo bsp: grilla 256x256, 10 años, 5 repeticiones; 8 núcleos físicos
+  p=1 h=1 S uniforme static inc=1               t=   2.709 s
+  p=1 h=1 A uniforme static inc=1               t=   2.692 s
+  p=2 h=1 A uniforme static inc=1               t=   1.364 s
+  p=4 h=1 A uniforme static inc=1               t=   0.757 s
+  p=8 h=1 A uniforme static inc=1               t=   0.635 s
+  p=16 h=1 A uniforme static inc=1              t=   0.349 s
+escrito resultados/benchmark_i9/bsp.csv
+modo hibrido: grilla 256x256, 10 años, 5 repeticiones; 8 núcleos físicos
+  p=1 h=1 S uniforme static inc=1               t=   2.632 s
+  p=1 h=4 A uniforme static inc=1               t=   0.922 s
+  p=2 h=2 A uniforme static inc=1               t=   0.887 s
+  p=4 h=1 A uniforme static inc=1               t=   1.018 s
+  p=1 h=8 A uniforme static inc=1               t=   0.579 s
+  p=2 h=4 A uniforme static inc=1               t=   0.557 s
+  p=4 h=2 A uniforme static inc=1               t=   0.596 s
+  p=8 h=1 A uniforme static inc=1               t=   0.634 s
+  p=1 h=16 A uniforme static inc=1              t=   0.368 s
+  p=2 h=8 A uniforme static inc=1               t=   0.363 s
+  p=4 h=4 A uniforme static inc=1               t=   0.366 s
+  p=8 h=2 A uniforme static inc=1               t=   0.369 s
+  p=16 h=1 A uniforme static inc=1              t=   0.352 s
+  p=4 h=8 A uniforme static inc=1               t=   1.148 s
+escrito resultados/benchmark_i9/hibrido.csv
+p=2  r=7.37 Gflop/s
+  put  (1 palabra): G=2.618e-08 s/double (192.9 flops)  L=1.755e-06 s (12930 flops)  R2=0.8787
+  send (bloques):   G=1.247e-09 s/double (9.2 flops)  L=1.734e-06 s (12777 flops)  R2=0.8852
+p=4  r=7.44 Gflop/s
+  put  (1 palabra): G=3.409e-08 s/double (253.6 flops)  L=4.003e-06 s (29785 flops)  R2=0.8265
+  send (bloques):   G=2.220e-09 s/double (16.5 flops)  L=4.103e-06 s (30524 flops)  R2=0.8130
+p=8  r=7.43 Gflop/s
+  put  (1 palabra): G=5.311e-08 s/double (394.8 flops)  L=7.550e-06 s (56127 flops)  R2=0.9978
+  send (bloques):   G=4.385e-09 s/double (32.6 flops)  L=7.454e-06 s (55413 flops)  R2=0.8582
+modo ab: grilla 256x256, 10 años, 5 repeticiones; 8 núcleos físicos
+  p=1 h=1 S uniforme static inc=1               t=   2.711 s
+  p=2 h=1 A uniforme static inc=1               t=   1.362 s
+  p=2 h=1 B uniforme static inc=1               t=   1.539 s
+  p=4 h=1 A uniforme static inc=1               t=   1.146 s
+  p=4 h=1 B uniforme static inc=1               t=   1.268 s
+  p=8 h=1 A uniforme static inc=1               t=   0.630 s
+  p=8 h=1 B uniforme static inc=1               t=   0.763 s
+  p=1 h=1 S uniforme static inc=0               t=   2.559 s
+  p=2 h=1 A uniforme static inc=0               t=   1.599 s
+  p=2 h=1 B uniforme static inc=0               t=   1.362 s
+  p=4 h=1 A uniforme static inc=0               t=   0.856 s
+  p=4 h=1 B uniforme static inc=0               t=   0.934 s
+  p=8 h=1 A uniforme static inc=0               t=   0.576 s
+  p=8 h=1 B uniforme static inc=0               t=   0.657 s
+escrito resultados/benchmark_i9/ab.csv
+modo desbalance: grilla 256x256, 10 años, 5 repeticiones; 8 núcleos físicos
+  p=1 h=1 S uniforme static inc=1               t=   2.625 s
+  p=8 h=1 A uniforme static inc=1               t=   0.647 s
+  p=1 h=1 S mancha static inc=1                 t=   0.250 s
+  p=8 h=1 A mancha static inc=1                 t=   0.147 s
+  p=1 h=8 S mancha static inc=1                 t=   0.115 s
+  p=1 h=1 S mancha dynamic inc=1                t=   0.250 s
+  p=1 h=8 S mancha dynamic inc=1                t=   0.040 s
+escrito resultados/benchmark_i9/desbalance.csv
+base ('mancha', 'dynamic', '1'): mediana 0.250 s de 1 (0.250–0.250)
+base ('mancha', 'static', '1'): mediana 0.250 s de 1 (0.250–0.250)
+base ('uniforme', 'static', '0'): mediana 2.559 s de 1 (2.559–2.559)
+base ('uniforme', 'static', '1'): mediana 2.709 s de 5 (2.625–2.793)
+speedups recalculados
+listo: resultados/benchmark_i9
+
+real	6m7.220s
+user	21m15.307s
+sys	1m8.889s
